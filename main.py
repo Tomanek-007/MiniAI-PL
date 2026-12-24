@@ -189,9 +189,11 @@ def should_search_web(prompt):
     if query.startswith("/szukaj"):
         return True
     explicit = (
-        r"\b(wyszukaj|przeszukaj|poszukaj|sprawdz|znajdz)\b.{0,70}\b(internet|internecie|sieci|necie|google|aktualn|zrodla)\b",
+        r"\b(wyszukaj|przeszukaj|poszukaj)\b",
+        r"\b(znajdz|sprawdz)\b.{0,70}\b(internet|internecie|sieci|necie|google|aktualn|zrodla|informacje|wiadomosci|cene|ceny|koszt|opinie|recenzje|oferty)\b",
+        r"\b(czy mozesz|mozesz)\b.{0,40}\b(wyszukac|poszukac|znalezc)\b",
         r"\b(co nowego|najnowsze wiadomosci|wiadomosci z dzis|news|z ostatniej chwili)\b",
-        r"\b(pogoda|kurs walut|kurs euro|kurs dolara|cena bitcoina|bitcoin|giełda|gielda)\b",
+        r"\b(pogoda|kurs walut|kurs euro|kurs dolara|cena bitcoina|bitcoin|giełda|gielda|ile kosztuje|kosztuje|aktualne ceny|ceny akcji)\b",
         r"\b(dzis|dzisiaj|jutro|wczoraj|teraz|obecnie|aktualnie|najnowsz\w*|aktualn\w*|w tym tygodniu|w tym miesiacu|w tym roku)\b",
         r"\b(prezydent|premier|minister|prezes|dyrektor generalny|ceo)\b",
         r"\b(wyniki meczu|wynik meczu|tabela ligowa|rozkład jazdy|rozklad jazdy|godziny otwarcia)\b",
@@ -960,6 +962,9 @@ class MiniAIApp:
 def self_test():
     assert should_search_web("Jaka będzie pogoda jutro w Chojnicach?")
     assert should_search_web("Wyszukaj w internecie najnowsze informacje o Windows")
+    assert should_search_web("Wyszukaj mi informacje o Windows")
+    assert should_search_web("Poszukaj dobrych darmowych programów do montażu")
+    assert should_search_web("Ile kosztuje nowy laptop?")
     assert should_search_web("Kto jest teraz prezydentem Polski?")
     assert not should_search_web("Wyjaśnij mi, jak działa pętla for w Pythonie.")
     assert is_wake_word("hej mini")
