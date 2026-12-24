@@ -1,25 +1,53 @@
 # MiniAI PL
 
-Lekki asystent AI po polsku dla Windows. Model działa lokalnie i nie wymaga klucza API.
+Bezpłatny, lokalny asystent AI do Windows — bez abonamentu, konta w usłudze AI i klucza API.
 
-## Tryby pracy
-- **Offline:** zwykła rozmowa na lokalnym modelu Qwen2.5-0.5B-Instruct Q4.
-- **Online na żądanie:** wpisz \`/szukaj fraza\`; program pobiera krótkie wyniki DuckDuckGo i przekazuje je lokalnemu modelowi do streszczenia. Wyszukiwanie wymaga internetu.
-- Brak sieci nie wyłącza lokalnego czatu.
+## Funkcje
 
-## Oszczędzanie zasobów
-- CPU-only, GPU wyłączone (\`n_gpu_layers=0\`).
-- 2 wątki CPU.
-- Kontekst 768 tokenów, batch 32, odpowiedź do 192 tokenów.
-- Model GGUF Q4 oraz mmap.
-- Lokalna baza wiedzy przeszukiwana prostym dopasowaniem słów — bez dodatkowego serwera lub bazy działającej w tle.
+- Lokalny czat tekstowy na modelu Qwen2.5-0.5B-Instruct GGUF Q4.
+- Działa offline po rozpakowaniu; standardowa rozmowa nie wysyła danych do internetu.
+- Wyszukiwanie WWW na żądanie: wpisz /szukaj fraza.
+- Rozmowa głosowa po polsku: przycisk Mów (5 s). Rozpoznawanie przez Vosk działa lokalnie.
+- Czytanie odpowiedzi: zaznacz Odpowiadaj głosem. Używa syntezatora Windows; jakość polskiego głosu zależy od zainstalowanego głosu w Windows.
+- Bezpieczne sterowanie komputerem: uruchamianie wybranych programów, otwieranie znanych folderów i stron, pokazanie pulpitu, sterowanie głośnością, pauza i blokada komputera.
+- Historia ostatnich wiadomości jest zapisywana lokalnie w %LOCALAPPDATA%/MiniAI_PL/history.json.
 
-Mały model oszczędza zasoby, ale jest słabszy od dużych modeli i może popełniać błędy. Baza wiedzy jest dodatkiem kontekstowym, a nie treningiem modelu.
+## Komendy komputera
 
-## Pobieranie gotowego programu
-1. Otwórz zakładkę Actions.
-2. Otwórz najnowszy zakończony sukcesem workflow „Buduj MiniAI PL EXE”.
-3. W sekcji Artifacts pobierz \`MiniAI_PL_WINDOWS\`.
-4. Rozpakuj folder i uruchom \`MiniAI_PL.exe\`.
+Wpisz /komendy lub kliknij przycisk Komendy. Przykłady:
+- otwórz notatnik
+- otwórz kalkulator
+- otwórz eksplorator
+- otwórz dokumenty
+- otwórz youtube
+- pokaż pulpit
+- zwiększ głośność, ścisz, wycisz
+- zablokuj komputer
+- /url https://example.com
 
-Artefakt zawiera kompletny folder programu (EXE, biblioteki i model). Nie przenoś samego EXE poza folder.
+Działania są ograniczone do jawnej listy. Model nie może wykonać dowolnego polecenia PowerShell/CMD ani usuwać plików.
+
+## Zużycie zasobów
+
+- Model AI: Qwen2.5 0.5B Q4.
+- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 768, batch 32.
+- Rozpoznawanie głosu jest ładowane dopiero po naciśnięciu przycisku. Polski model Vosk zajmuje ok. 50 MB na dysku; dokumentacja Vosk podaje ok. 300 MB RAM podczas działania modelu. Po rozpoznaniu model jest zwalniany.
+- Synteza mowy korzysta z Windows, bez dodatkowego lokalnego modelu AI.
+- Nie ma ciągłego nasłuchiwania mikrofonu.
+
+Mały model 0.5B jest oszczędny, ale słabszy od dużych modeli. Mały model mowy może gorzej rozpoznawać hałas, akcent lub szybkie wypowiedzi.
+
+## Czy to jest darmowe i nielimitowane?
+
+Sam program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Model Qwen GGUF jest opublikowany na licencji Apache 2.0; Vosk i polski model mowy również mają licencję Apache 2.0; llama-cpp-python ma licencję MIT; sounddevice ma licencję MIT.
+
+Wyszukiwanie WWW wymaga zwykłego dostępu do internetu i podlega zasadom serwisu wyszukiwarki. GitHub Actions na standardowych runnerach w publicznym repozytorium jest bezpłatne i bez limitu minut, ale przechowywanie artefaktów ma osobne limity. Ta aplikacja nie wymaga GitHub Actions do codziennego działania.
+
+Koszt internetu, sprzętu, prądu lub opcjonalnego głosu systemowego nie jest opłatą za MiniAI.
+
+## Instalacja
+
+1. Pobierz asset MiniAI_PL_WINDOWS.zip z najnowszego wydania GitHub Releases.
+2. Rozpakuj cały folder.
+3. Uruchom MiniAI_PL.exe.
+4. Nie przenoś samego EXE poza folder — potrzebuje bibliotek i modeli z podfolderów.
