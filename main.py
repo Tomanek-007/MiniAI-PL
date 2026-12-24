@@ -1403,12 +1403,14 @@ def self_test():
         "copy_file", "move_file", "delete_file", "mouse_drag",
         "install_app", "list_windows", "focus_window", "inspect_window",
         "uia_click", "uia_set_value", "window_action",
+        "open_file", "media_control", "computer_power",
+        "copy_folder", "move_folder", "delete_folder", "rename_path",
     }
     assert required.issubset(names)
     assert API_MODEL == "gemini-3.8-flash"
     assert _normal("JARVIS") == "jarvis"
     assert re.search(r"\b(jarvis|jarwis)\b", _normal("Jarvis"))
-    assert len(declarations) >= 20
+    assert len(declarations) >= 28
 
     parsed = _parse_ddg(
         '<a class="result__a" href="https://example.com/a">Wynik <b>pierwszy</b></a>'
