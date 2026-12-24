@@ -61,6 +61,11 @@ jobs:
           python main.py --self-test
           python -c "import keyring, psutil, pyautogui, pywinauto, sounddevice, vosk, _sounddevice_data, onnxruntime, win32crypt; from piper_tts import PiperVoice; print('JARVIS runtime imports OK')"
 
+      - name: Test Windows Credential Manager
+        shell: pwsh
+        run: |
+          python -c "import keyring; from keyring.backends.Windows import WinVaultKeyring; keyring.set_keyring(WinVaultKeyring()); key='JARVIS-CI-TEST-KEY'; keyring.set_password('JARVIS-CI-TEST','test',key); assert keyring.get_password('JARVIS-CI-TEST','test') == key; keyring.delete_password('JARVIS-CI-TEST','test'); print('Windows Credential Manager OK')"
+
       - name: Test male Polish TTS
         shell: pwsh
         run: |
@@ -77,7 +82,7 @@ jobs:
       - name: Build portable Windows EXE
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name JARVIS --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --collect-all piper_tts --collect-all onnxruntime --collect-all keyring --collect-all win32ctypes --collect-all pywinauto --collect-all comtypes --collect-all pyautogui --collect-all pyscreeze --collect-all pymsgbox --collect-all mouseinfo --collect-all pyperclip --collect-all send2trash --collect-all psutil --collect-all pypdf --collect-all docx --collect-all PIL --hidden-import win32crypt --hidden-import win32timezone --hidden-import win32com.client --hidden-import pythoncom --hidden-import pywintypes --add-data "voice;voice" --add-data "voices;voices" main.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name JARVIS --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --collect-all piper_tts --collect-all onnxruntime --collect-all keyring --collect-all win32ctypes --collect-all pywinauto --collect-all comtypes --collect-all pyautogui --collect-all pygetwindow --collect-all pyscreeze --collect-all pymsgbox --collect-all mouseinfo --collect-all pyperclip --collect-all send2trash --collect-all psutil --collect-all pypdf --collect-all docx --collect-all PIL --hidden-import win32crypt --hidden-import win32timezone --hidden-import win32com.client --hidden-import pythoncom --hidden-import pywintypes --hidden-import keyring.backends.Windows --add-data "voice;voice" --add-data "voices;voices" main.py
           Copy-Item LICENSE dist/JARVIS/
           Copy-Item THIRD_PARTY_NOTICES.md dist/JARVIS/
           Copy-Item README.md dist/JARVIS/
