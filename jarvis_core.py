@@ -362,9 +362,10 @@ class JarvisTools:
         self.control_lock = threading.Lock()
         self._start_menu_cache: list[tuple[str, Path]] | None = None
 
-    def grant_control(self, minutes: int = 15) -> None:
+    def grant_control(self, minutes: int | None = None) -> None:
         with self.control_lock:
-            self.control_deadline = time.monotonic() + minutes * 60
+            # None = active until the user revokes permission or exits JARVIS.
+            self.control_deadline = float("inf") if minutes is None else time.monotonic() + minutes * 60
 
     def revoke_control(self) -> None:
         with self.control_lock:
@@ -379,10 +380,11 @@ class JarvisTools:
             approved = self._confirm(
                 "Zezwolić JARVIS-owi na sterowanie?",
                 "JARVIS chce teraz użyć myszy/klawiatury lub sterować aktywnym oknem. "
-                "Po zgodzie otworzy się 15-minutowa sesja sterowania, którą możesz przerwać w panelu. Czy zezwalasz?"
+                "Po zgodzie sterowanie myszą i klawiaturą pozostanie aktywne do chwili, gdy wyłączysz je w panelu lub zakończysz JARVIS. "
+                "Usuwanie, nadpisywanie, instalacje i inne ważne działania nadal wymagają osobnego potwierdzenia. Czy zezwalasz?"
             )
             if approved:
-                self.grant_control(15)
+                self.grant_control(None)
                 try:
                     self.app.root.after(0, self.app.on_control_granted)
                 except Exception:
