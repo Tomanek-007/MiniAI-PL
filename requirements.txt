@@ -1,0 +1,1 @@
+llama-cpp-python==0.3.16\npyinstaller==6.11.1\nhuggingface_hub==0.27.1\n
