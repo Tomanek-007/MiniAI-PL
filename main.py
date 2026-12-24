@@ -1042,7 +1042,8 @@ def self_test():
     required = {
         "web_search", "read_webpage", "open_app", "browser_action",
         "mouse_move", "mouse_click", "type_text", "capture_screen",
-        "read_text_file", "create_text_file", "move_file", "delete_file",
+        "read_text_file", "create_text_file", "create_directory", "open_folder",
+        "copy_file", "move_file", "delete_file", "mouse_drag",
         "install_app", "list_windows", "focus_window",
     }
     assert required.issubset(names)
