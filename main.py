@@ -839,7 +839,7 @@ class JarvisApp:
             return
         if not messagebox.askyesno(
             "Wyślij plik do Google Gemini?",
-            f"Plik zostanie wysłany do usługi Google Gemini (darmowy poziom może używać treści do ulepszania usług):\\n\\n{target}\\n\\nCzy potwierdzasz jednorazowe wysłanie?",
+            f"Plik zostanie wysłany do usługi Google Gemini (darmowy poziom może używać treści do ulepszania usług):\n\n{target}\n\nCzy potwierdzasz jednorazowe wysłanie?",
         ):
             return
         try:
@@ -854,12 +854,12 @@ class JarvisApp:
             elif extension == ".pdf":
                 from pypdf import PdfReader
                 reader = PdfReader(str(target))
-                text = "\\n".join(page.extract_text() or "" for page in reader.pages[:40])
+                text = "\n".join(page.extract_text() or "" for page in reader.pages[:40])
                 item = {"name": target.name, "text": text[:100_000], "mime_type": "text/plain"}
             elif extension == ".docx":
                 from docx import Document
                 doc = Document(str(target))
-                text = "\\n".join(paragraph.text for paragraph in doc.paragraphs)
+                text = "\n".join(paragraph.text for paragraph in doc.paragraphs)
                 item = {"name": target.name, "text": text[:100_000], "mime_type": "text/plain"}
             else:
                 text = target.read_text(encoding="utf-8", errors="replace")
