@@ -486,6 +486,7 @@ class JarvisApp:
         self.api_entry = tk.Entry(brain, bg=PANEL2, fg=TEXT, insertbackground=CYAN, relief="flat", show="•", font=(FONT, 9))
         self.api_entry.pack(fill="x", padx=12, pady=(6, 7), ipady=8)
         self._button(brain, "ZAPISZ I TESTUJ API", self.save_api_key, primary=True).pack(fill="x", padx=12, pady=(0, 6))
+        self._button(brain, "USUŃ ZAPISANY KLUCZ", self.delete_api_key).pack(fill="x", padx=12, pady=(0, 6))
         key_link = tk.Label(brain, text="Utwórz darmowy klucz w Google AI Studio ↗", bg=PANEL, fg=CYAN, cursor="hand2",
                             font=(FONT, 8, "underline"))
         key_link.pack(anchor="w", padx=14, pady=(3, 10))
@@ -643,6 +644,28 @@ class JarvisApp:
             threading.Thread(target=self._test_api_background, daemon=True).start()
         except Exception as exc:
             messagebox.showerror("Nie udało się zapisać klucza", str(exc))
+
+    def delete_api_key(self):
+        if not messagebox.askyesno(
+            "Usunąć klucz API?",
+            "Klucz Gemini zostanie usunięty z Windows Credential Manager. JARVIS przestanie łączyć się z API. Czy potwierdzasz?"
+        ):
+            return
+        try:
+            if os.environ.get("GEMINI_API_KEY"):
+                messagebox.showwarning(
+                    "Klucz środowiskowy",
+                    "Wykryto GEMINI_API_KEY w zmiennych środowiskowych Windows. Usuń tę zmienną samodzielnie w ustawieniach systemu."
+                )
+            delete_api_key()
+            self.api_key = ""
+            self.client = None
+            self.api_ready = False
+            self.api_entry.delete(0, "end")
+            self.api_status.set("KLUCZ USUNIĘTY")
+            self.add_message("JARVIS", "Usunąłem zapisany klucz z Windows Credential Manager.")
+        except Exception as exc:
+            messagebox.showerror("Nie udało się usunąć klucza", str(exc))
 
     def _consent_changed(self):
         self.settings["gemini_free_tier_ack"] = bool(self.free_tier_ack.get())
