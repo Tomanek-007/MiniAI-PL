@@ -438,7 +438,7 @@ class JarvisApp:
         self._animate_hud()
         self._monitor_memory()
         if "--startup" in sys.argv:
-            self.root.after(900, self.hide_to_background)
+            self.root.after_idle(self.hide_to_background)
 
     def _style(self):
         style = ttk.Style()
@@ -1135,12 +1135,22 @@ class JarvisApp:
             return False
         event = threading.Event()
         result = {"approved": False}
+        was_hidden = {"value": False}
         def show():
             if self._closing:
                 event.set()
                 return
-            result["approved"] = messagebox.askyesno(title, detail, parent=self.root)
-            event.set()
+            try:
+                was_hidden["value"] = self.root.state() == "withdrawn"
+                if was_hidden["value"]:
+                    self.root.deiconify()
+                    self.root.lift()
+                    self.root.focus_force()
+                result["approved"] = messagebox.askyesno(title, detail, parent=self.root)
+            finally:
+                if was_hidden["value"] and not self._closing:
+                    self.root.withdraw()
+                event.set()
         self.root.after(0, show)
         if not event.wait(timeout=180):
             return False
