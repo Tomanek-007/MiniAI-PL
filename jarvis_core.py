@@ -15,6 +15,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+from html.parser import HTMLParser
 
 API_MODEL = "gemini-3.8-flash"
 API_ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{API_MODEL}:generateContent"
@@ -43,6 +44,7 @@ def function_declarations() -> list[dict[str, Any]]:
     return [
         {"name": "web_search", "description": "Wyszukaj bieżące informacje w publicznym internecie i zwróć tytuły, adresy oraz krótkie opisy. Używaj przy pytaniach o aktualności, ceny, pogodę, wyniki i prośbach o szukanie.", "parameters": _schema({"query": {"type": S, "description": "Zapytanie do wyszukiwarki"}}, ["query"])},
         {"name": "open_url", "description": "Otwórz bezpieczny adres HTTP/HTTPS w domyślnej przeglądarce.", "parameters": _schema({"url": {"type": S, "description": "Adres strony"}}, ["url"])},
+        {"name": "read_webpage", "description": "Pobierz i przeczytaj publiczną stronę internetową. Nie loguj się i nie wysyłaj formularzy.", "parameters": _schema({"url": {"type": S, "description": "Adres publicznej strony HTTP/HTTPS"}}, ["url"])},
         {"name": "open_app", "description": "Uruchom aplikację Windows lub grę znalezioną w menu Start. Nie uruchamiaj dowolnych plików exe ze stron internetowych.", "parameters": _schema({"name": {"type": S, "description": "Nazwa programu, np. Chrome, Notatnik, Steam, Spotify, Discord, Kalkulator"}}, ["name"])},
         {"name": "browser_action", "description": "Obsłuż przeglądarkę: nowa karta, adres, wstecz, dalej, odśwież, następna karta, zamknij kartę, szukaj na stronie lub przewiń.", "parameters": _schema({"action": {"type": S, "enum": ["new_tab", "address", "back", "forward", "reload", "next_tab", "close_tab", "find", "scroll_down", "scroll_up"], "description": "Czynność przeglądarki"}, "text": {"type": S, "description": "Adres URL lub tekst wyszukiwania, jeśli potrzebny"}}, ["action"])},
         {"name": "computer_status", "description": "Pokaż użycie RAM/CPU i informacje o systemie.", "parameters": _schema({})},
@@ -69,34 +71,102 @@ def _html_to_text(raw: str) -> str:
     raw = re.sub(r"(?s)<[^>]+>", " ", raw)
     return html.unescape(re.sub(r"\s+", " ", raw)).strip()
 
+class _DuckDuckGoParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results = []
+        self.current = None
+        self.capture = None
+        self.depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = set((attrs.get("class") or "").split())
+        if self.capture:
+            self.depth += 1
+            return
+        if tag == "a" and classes.intersection({"result__a", "result-link"}):
+            self.current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
+            self.results.append(self.current)
+            self.capture = "title"
+            self.depth = 1
+        elif self.current is not None and classes.intersection({"result__snippet", "result-snippet"}):
+            self.capture = "snippet"
+            self.depth = 1
+
+    def handle_data(self, data):
+        if self.capture and self.current is not None:
+            self.current[self.capture] += data
+
+    def handle_endtag(self, tag):
+        if self.capture:
+            self.depth -= 1
+            if self.depth <= 0:
+                self.capture = None
+                self.depth = 0
+
+def _parse_ddg(page: str, limit: int = 6) -> list[dict[str, str]]:
+    parser = _DuckDuckGoParser()
+    parser.feed(page)
+    results, seen = [], set()
+    for item in parser.results:
+        title = html.unescape(re.sub(r"\s+", " ", item.get("title", ""))).strip()
+        url = html.unescape(item.get("url", "")).strip()
+        snippet = html.unescape(re.sub(r"\s+", " ", item.get("snippet", ""))).strip()
+        parsed = urllib.parse.urlparse(url)
+        if "duckduckgo.com" in parsed.netloc:
+            url = urllib.parse.parse_qs(parsed.query).get("uddg", [url])[0]
+        if url.startswith("//"):
+            url = "https:" + url
+        if title and url.startswith(("https://", "http://")) and url not in seen:
+            seen.add(url)
+            results.append({"title": title, "url": url, "snippet": snippet[:500]})
+        if len(results) >= limit:
+            break
+    return results
+
 def web_search(query: str, limit: int = 6) -> list[dict[str, str]]:
     query = query.strip()[:300]
     if not query:
         raise ValueError("Puste zapytanie.")
-    url = "https://www.bing.com/search?" + urllib.parse.urlencode({"format": "rss", "q": query})
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
-        "Accept": "application/rss+xml, application/xml, text/xml",
-        "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.7",
-    })
-    with urllib.request.urlopen(req, timeout=14) as response:
-        raw = response.read(1_500_000)
-    root = ET.fromstring(raw)
-    results = []
-    for item in root.iter():
-        if item.tag.split("}")[-1].lower() != "item":
-            continue
-        data = {child.tag.split("}")[-1].lower(): (child.text or "").strip() for child in list(item)}
-        title = html.unescape(data.get("title", "")).strip()
-        link = html.unescape(data.get("link", "")).strip()
-        desc = _html_to_text(data.get("description", ""))[:500]
-        if title and link.startswith(("https://", "http://")):
-            results.append({"title": title, "url": link, "snippet": desc})
-        if len(results) >= limit:
-            break
-    if not results:
-        raise RuntimeError("Wyszukiwarka nie zwróciła czytelnych wyników.")
-    return results
+    errors = []
+    endpoints = [
+        ("https://www.bing.com/search?" + urllib.parse.urlencode({"format": "rss", "q": query}), "Bing RSS"),
+        ("https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({"q": query}), "DuckDuckGo HTML"),
+        ("https://lite.duckduckgo.com/lite/?" + urllib.parse.urlencode({"q": query}), "DuckDuckGo Lite"),
+    ]
+    for index, (url, provider) in enumerate(endpoints):
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+            "Accept": "application/rss+xml, application/xml, text/html;q=0.9, */*;q=0.8",
+            "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.7",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=14) as response:
+                raw = response.read(1_500_000)
+            if index == 0:
+                root = ET.fromstring(raw)
+                results = []
+                for item in root.iter():
+                    if item.tag.split("}")[-1].lower() != "item":
+                        continue
+                    data = {child.tag.split("}")[-1].lower(): (child.text or "").strip() for child in list(item)}
+                    title = html.unescape(data.get("title", "")).strip()
+                    link = html.unescape(data.get("link", "")).strip()
+                    desc = _html_to_text(data.get("description", ""))[:500]
+                    if title and link.startswith(("https://", "http://")):
+                        results.append({"title": title, "url": link, "snippet": desc})
+                    if len(results) >= limit:
+                        break
+            else:
+                results = _parse_ddg(raw.decode("utf-8", errors="replace"), limit)
+            if results:
+                return results
+            errors.append(provider + ": brak czytelnych wyników")
+        except Exception as exc:
+            errors.append(provider + ": " + str(exc)[:160])
+    raise RuntimeError("Nie udało się odczytać wyników wyszukiwania. " + " | ".join(errors))
+
 
 def fetch_webpage(url: str, max_chars: int = 12000) -> dict[str, str]:
     parsed = urllib.parse.urlparse(url.strip())
@@ -376,6 +446,9 @@ class JarvisTools:
         if name == "web_search":
             results = web_search(str(args.get("query", "")))
             return {"result": json.dumps(results, ensure_ascii=False)}
+        if name == "read_webpage":
+            page = fetch_webpage(str(args.get("url", "")))
+            return {"result": json.dumps(page, ensure_ascii=False)}
         if name == "open_url":
             url = str(args.get("url", "")).strip()
             parsed = urllib.parse.urlparse(url)
@@ -388,6 +461,8 @@ class JarvisTools:
         if name == "browser_action":
             return {"result": self._browser_action(str(args.get("action", "")), str(args.get("text", "")))}
         if name == "list_windows":
+            if not self._confirm("Udostępnić nazwy okien Gemini?", "Tytuły widocznych okien (mogą zawierać nazwy dokumentów lub rozmów) zostaną wysłane do Google Gemini. Czy zezwalasz?"):
+                return {"result": "Użytkownik odmówił udostępnienia nazw okien."}
             from pywinauto import Desktop
             titles = []
             for window in Desktop(backend="uia").windows():
