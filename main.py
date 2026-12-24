@@ -1088,27 +1088,28 @@ class JarvisApp:
     def toggle_control(self):
         if self.tools.control_active():
             self.tools.revoke_control()
-            self.control_button.configure(text="ZEZWÓL NA 15 MIN")
+            self.control_button.configure(text="ZEZWÓL NA PEŁNE STEROWANIE")
             self.control_status.set("STEROWANIE: WYŁĄCZONE")
             self.add_message("JARVIS", "Sesja sterowania komputerem została wyłączona.")
             return
         approved = messagebox.askyesno(
-            "Zezwolić na sterowanie komputerem?",
-            "Przez 15 minut JARVIS będzie mógł poruszać myszą, klikać i wpisywać tekst. "
-            "Ważne działania (np. instalacja, przeniesienie lub usunięcie pliku) nadal wymagają osobnego potwierdzenia. Czy włączyć sesję?",
+            "Zezwolić JARVIS-owi na pełne sterowanie?",
+            "JARVIS będzie mógł używać myszy, klawiatury, okien i aplikacji aż do ręcznego wyłączenia tej zgody lub zakończenia programu. "
+            "Ważne działania (usuwanie, nadpisywanie, instalowanie, wysyłanie, zakupy i płatności) nadal wymagają osobnego potwierdzenia. "
+            "Nie omija zabezpieczeń Windows ani okien UAC. Czy zezwalasz?",
         )
         if approved:
-            self.tools.grant_control(15)
+            self.tools.grant_control(None)
             self.control_button.configure(text="ZATRZYMAJ STEROWANIE")
-            self.control_status.set("STEROWANIE: AKTYWNE 15 MIN")
-            self.add_message("JARVIS", "Sesja sterowania aktywna przez 15 minut. Możesz ją przerwać w dowolnej chwili.")
+            self.control_status.set("STEROWANIE: PEŁNE / AKTYWNE")
+            self.add_message("JARVIS", "Pełne sterowanie myszą, klawiaturą i oknami jest aktywne do ręcznego wyłączenia. Ważne operacje nadal wymagają potwierdzenia.")
 
     def on_control_granted(self):
         if self._closing:
             return
         self.control_button.configure(text="ZATRZYMAJ STEROWANIE")
-        self.control_status.set("STEROWANIE: AKTYWNE 15 MIN")
-        self.add_message("JARVIS", "Zgoda zapisana. Sesja myszy i klawiatury jest aktywna przez 15 minut.")
+        self.control_status.set("STEROWANIE: PEŁNE / AKTYWNE")
+        self.add_message("JARVIS", "Zgoda zapisana. Pełne sterowanie jest aktywne do ręcznego wyłączenia.")
 
     def ask_permission(self, title: str, detail: str) -> bool:
         if self._closing:
