@@ -519,7 +519,9 @@ def synthesize_voice_wav(text, output_path=None):
         volume=1.0,
         sentence_silence=0.22,
     )
-    voice.synthesize_wav(clean_spoken_text(text), buffer, syn_config=config)
+    # Piper expects wave.Wave_write rather than a raw BytesIO object.
+    with wave.open(buffer, "wb") as wav_file:
+        voice.synthesize_wav(clean_spoken_text(text), wav_file, syn_config=config)
     audio = buffer.getvalue()
     if len(audio) < 1000 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
         raise RuntimeError("Silnik Piper nie wygenerował prawidłowego pliku WAV.")
