@@ -1053,7 +1053,7 @@ def voice_test():
         if len(data) < 1000 or data[:4] != b"RIFF":
             raise RuntimeError("Piper nie wygenerował prawidłowego WAV.")
         output.write_bytes(data)
-        print("JARVIS_VOICE_TEST_OK")
+        (APP_DIR / "JARVIS_VOICE_TEST_OK.txt").write_text("OK", encoding="utf-8")
     finally:
         speaker.stop()
 
@@ -1066,7 +1066,7 @@ def wake_test():
     assert recognizer is not None
     del recognizer, model
     gc.collect()
-    print("JARVIS_WAKE_TEST_OK")
+    (APP_DIR / "JARVIS_WAKE_TEST_OK.txt").write_text("OK", encoding="utf-8")
 
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
@@ -1078,7 +1078,7 @@ if __name__ == "__main__":
     elif "--smoke" in sys.argv:
         assert API_MODEL == "gemini-3.8-flash"
         assert len(function_declarations()) >= 16
-        print("JARVIS_SMOKE_OK")
+        (APP_DIR / "JARVIS_SMOKE_OK.txt").write_text("OK", encoding="utf-8")
     else:
         root = tk.Tk()
         app = JarvisApp(root)
