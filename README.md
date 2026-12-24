@@ -34,8 +34,9 @@ Google's Free Tier may use submitted prompts and responses to improve its produc
 - The transcribed request text is sent to Gemini because the AI brain is cloud-based.
 - A screenshot is sent only after the user presses Share screen or accepts the agent's screenshot prompt.
 - Files and folder listings are sent only after a separate consent dialog. File and screenshot contents are not saved to chat history.
-- The API key is stored in Windows Credential Manager.
-- Mouse and keyboard control is disabled by default. The user must explicitly enable a 15-minute control session. High-impact actions (install, move, overwrite, Recycle Bin) still require separate confirmation.
+- The API key is stored in Windows Credential Manager, with a button in the GUI to delete it.
+- Local chat history is encrypted with Windows DPAPI for the current Windows user; if encryption is unavailable, the app does not fall back to plaintext.
+- Mouse and keyboard control is disabled by default. The user must explicitly enable a 15-minute control session; a tool can request this consent when needed. High-impact actions (install, move, overwrite, Recycle Bin) still require separate confirmation.
 - The app does not expose arbitrary shell/PowerShell execution to the model. It uses a fixed set of typed tools instead.
 
 ## RAM target
