@@ -1531,12 +1531,6 @@ def voice_test():
         if len(data) < 1000 or data[:4] != b"RIFF":
             raise RuntimeError("Syntezator nie wygenerował prawidłowego WAV.")
         (APP_DIR / "JARVIS_VOICE_TEST_OK.txt").write_text("OK", encoding="utf-8")
-    finally:
-        try:
-            if output.exists():
-                output.unlink()
-        except OSError:
-            pass
 
 def phonon_test():
     token = get_hf_token()
