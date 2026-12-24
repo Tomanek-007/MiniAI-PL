@@ -95,6 +95,18 @@ jobs:
           if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu AI." }
           if (!(Test-Path dist/MiniAI_PL/_internal/voice/vosk-model-small-pl-0.22)) { throw "Brak lokalnego modelu mowy w paczce." }
           if (!(Test-Path dist/MiniAI_PL/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll)) { throw "Brak biblioteki PortAudio dla mikrofonu." }
+
+      - name: Test uruchomienia EXE z lokalnym modelem
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/MiniAI_PL/MiniAI_PL.exe" -ArgumentList "--smoke" -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "Test EXE zakończył się kodem $($p.ExitCode)." }
+          if (!(Test-Path "dist/MiniAI_PL/SMOKE_TEST_OK.txt")) { throw "EXE nie załadował modelu lub nie wygenerował odpowiedzi." }
+          Remove-Item "dist/MiniAI_PL/SMOKE_TEST_OK.txt" -Force
+
+      - name: Spakuj program
+        shell: pwsh
+        run: |
           Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_WINDOWS.zip -Force
 
       - name: Opublikuj wydanie z bezpośrednim pobraniem
