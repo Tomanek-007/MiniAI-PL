@@ -433,5 +433,68 @@
       "ai"
     ],
     "content": "Czat offline odpowiada na podstawie modelu i lokalnych danych. Wyszukiwanie online wymaga połączenia z internetem i może dostarczyć nowsze informacje. Wyniki wyszukiwarki trzeba sprawdzić w źródłowych stronach."
+  },
+  {
+    "title": "MiniAI — tryb offline",
+    "tags": [
+      "miniai",
+      "offline",
+      "lokalny",
+      "ai"
+    ],
+    "content": "Zwykły czat MiniAI działa na lokalnym modelu Qwen GGUF. Nie wymaga konta, API, abonamentu ani internetu. Jakość odpowiedzi jest ograniczona możliwościami małego modelu."
+  },
+  {
+    "title": "MiniAI — wyszukiwanie internetu",
+    "tags": [
+      "miniai",
+      "internet",
+      "szukaj",
+      "wyszukiwarka"
+    ],
+    "content": "Aby pobrać świeże wyniki z internetu, wpisz /szukaj fraza. Ta komenda wymaga połączenia internetowego. Bez internetu nadal działa lokalny czat."
+  },
+  {
+    "title": "MiniAI — rozmowa głosowa",
+    "tags": [
+      "miniai",
+      "mikrofon",
+      "mowa",
+      "głos",
+      "jarvis"
+    ],
+    "content": "Przycisk Mów nagrywa krótką wypowiedź i rozpoznaje polską mowę lokalnym modelem Vosk. Rozpoznawanie nie wysyła nagrania do chmury. Model mowy jest ładowany dopiero po naciśnięciu przycisku."
+  },
+  {
+    "title": "MiniAI — odpowiedzi głosowe",
+    "tags": [
+      "miniai",
+      "tts",
+      "głos",
+      "mówienie",
+      "synteza"
+    ],
+    "content": "Zaznacz Odpowiadaj głosem, aby MiniAI czytał odpowiedzi na głos przez syntezator mowy Windows. Dostępność naturalnego polskiego głosu zależy od głosów zainstalowanych w Windows."
+  },
+  {
+    "title": "MiniAI — sterowanie komputerem",
+    "tags": [
+      "miniai",
+      "jarvis",
+      "sterowanie",
+      "komendy",
+      "windows"
+    ],
+    "content": "Dostępne bezpieczne komendy: otwórz Notatnik, Kalkulator, Paint, Menedżer zadań, Eksplorator, foldery Pulpit/Dokumenty/Pobrane/Obrazy/Muzyka, strony YouTube/Google/Wikipedia/GitHub/Gmail; pokaż pulpit; steruj głośnością; pauza; zablokuj komputer. Wpisz /komendy. Program nie wykonuje dowolnych poleceń powłoki."
+  },
+  {
+    "title": "MiniAI — prywatność mikrofonu",
+    "tags": [
+      "miniai",
+      "mikrofon",
+      "prywatność",
+      "offline"
+    ],
+    "content": "Mikrofon jest używany tylko po kliknięciu przycisku Mów. Nie ma stale aktywnego nasłuchiwania ani słowa wybudzającego, aby oszczędzać CPU i ograniczać zbieranie dźwięku."
   }
 ]
