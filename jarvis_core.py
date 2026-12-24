@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import base64
 import html
+import ipaddress
 import json
 import os
 import re
+import socket
 import subprocess
 import threading
 import time
@@ -168,12 +170,35 @@ def web_search(query: str, limit: int = 6) -> list[dict[str, str]]:
     raise RuntimeError("Nie udało się odczytać wyników wyszukiwania. " + " | ".join(errors))
 
 
-def fetch_webpage(url: str, max_chars: int = 12000) -> dict[str, str]:
+def _validate_public_url(url: str) -> urllib.parse.ParseResult:
     parsed = urllib.parse.urlparse(url.strip())
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError("Dozwolone są wyłącznie adresy HTTP/HTTPS.")
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Dozwolone są wyłącznie publiczne adresy HTTP/HTTPS.")
+    host = parsed.hostname.rstrip(".").casefold()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal", ".lan")):
+        raise ValueError("Odczyt lokalnych adresów i sieci prywatnych jest zablokowany.")
+    try:
+        addresses = [ipaddress.ip_address(host)]
+    except ValueError:
+        try:
+            addresses = [ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)]
+        except OSError as exc:
+            raise RuntimeError("Nie można rozwiązać adresu strony: " + str(exc)) from exc
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError("Strona prowadzi do adresu lokalnego lub prywatnego. Odczyt został zablokowany.")
+    return parsed
+
+class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, newurl):
+        _validate_public_url(newurl)
+        return super().redirect_request(request, response, code, message, headers, newurl)
+
+def fetch_webpage(url: str, max_chars: int = 12000) -> dict[str, str]:
+    _validate_public_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 JARVIS/2.0", "Accept-Language": "pl-PL,pl;q=0.9"})
-    with urllib.request.urlopen(req, timeout=18) as response:
+    opener = urllib.request.build_opener(_PublicRedirectHandler())
+    with opener.open(req, timeout=18) as response:
+        _validate_public_url(response.geturl())
         mime = response.headers.get_content_type()
         raw = response.read(2_000_000)
     if "text/html" not in mime and "text/plain" not in mime:
@@ -601,8 +626,10 @@ class JarvisTools:
             width, height = pyautogui.size()
             if not (0 <= x < width and 0 <= y < height):
                 raise ValueError("Współrzędne poza ekranem.")
-            hint = str(args.get("target_hint", "")).casefold()
-            danger = ("kup", "zakup", "usun", "usuń", "delete", "remove", "send", "wyslij", "wyślij", "submit", "pay", "payment", "install", "instaluj", "zatwierdz", "zatwierdź")
+            hint = str(args.get("target_hint", "")).casefold().strip()
+            if not hint:
+                raise ValueError("Przed kliknięciem muszę wskazać, jaki element znajduje się w wybranym miejscu.")
+            danger = ("kup", "zakup", "usun", "usuń", "delete", "remove", "send", "wyslij", "wyślij", "submit", "pay", "payment", "install", "instaluj", "zatwierdz", "zatwierdź", "haslo", "hasło", "password")
             if any(term in hint for term in danger):
                 if not self._confirm("Potwierdź ważne kliknięcie", f"JARVIS chce kliknąć element opisany jako „{hint}” w punkcie {x}, {y}. To może mieć trwałe skutki. Czy potwierdzasz?"):
                     return {"result": "Użytkownik anulował kliknięcie."}
