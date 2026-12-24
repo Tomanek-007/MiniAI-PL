@@ -183,7 +183,7 @@ class GeminiClient:
             if item.get("mime_type") and item.get("data"):
                 user_parts.append({"inlineData": {"mimeType": item["mime_type"], "data": item["data"]}})
             elif item.get("text"):
-                user_parts.append({"text": f"\n\\nZAŁĄCZNIK {item.get('name','plik')}:\\n{item['text']}"})
+                user_parts.append({"text": f"\n\nZAŁĄCZNIK {item.get('name','plik')}:\n{item['text']}"})
         base_history = list(self.history[-16:])
         contents = base_history + [{"role": "user", "parts": user_parts}]
         tools = [{"functionDeclarations": function_declarations()}]
@@ -438,7 +438,7 @@ class JarvisTools:
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_dir():
                 raise NotADirectoryError(str(path))
-            if not self._confirm("Udostępnić listę plików?", f"JARVIS chce wysłać do Google Gemini nazwy plików z folderu:\\n{path}\\n\\nCzy zezwalasz?"):
+            if not self._confirm("Udostępnić listę plików?", f"JARVIS chce wysłać do Google Gemini nazwy plików z folderu:\n{path}\n\nCzy zezwalasz?"):
                 return {"result": "Użytkownik nie udzielił zgody na udostępnienie listy plików."}
             entries = []
             for entry in list(path.iterdir())[:150]:
@@ -455,7 +455,7 @@ class JarvisTools:
                 raise ValueError("Odczyt narzędziem jest ograniczony do bezpiecznych plików tekstowych. Użyj przycisku PLIK dla PDF/DOCX/obrazów.")
             if path.stat().st_size > 250_000:
                 raise ValueError("Plik jest zbyt duży do jednorazowego wysłania (limit 250 KB).")
-            if not self._confirm("Udostępnić plik API?", f"JARVIS chce wysłać treść pliku do Google Gemini:\\n{path}\\n\\nNie wysyłaj plików z hasłami ani sekretami. Czy zezwalasz?"):
+            if not self._confirm("Udostępnić plik API?", f"JARVIS chce wysłać treść pliku do Google Gemini:\n{path}\n\nNie wysyłaj plików z hasłami ani sekretami. Czy zezwalasz?"):
                 return {"result": "Użytkownik odmówił wysłania pliku."}
             content = path.read_text(encoding="utf-8", errors="replace")
             return {"result": "Zawartość pliku " + path.name + ":\n" + content[:12000]}
@@ -464,9 +464,9 @@ class JarvisTools:
             content = str(args.get("content", ""))
             if len(content) > 500_000:
                 raise ValueError("Treść pliku przekracza limit 500 KB.")
-            if path.exists() and not self._confirm("Nadpisać plik?", f"Plik już istnieje:\\n{path}\\n\\nCzy na pewno go zastąpić?"):
+            if path.exists() and not self._confirm("Nadpisać plik?", f"Plik już istnieje:\n{path}\n\nCzy na pewno go zastąpić?"):
                 return {"result": "Anulowano zapis — istniejący plik pozostał bez zmian."}
-            if not path.exists() and not self._confirm("Utworzyć plik?", f"JARVIS chce utworzyć plik:\\n{path}\\n\\nCzy zatwierdzasz zapis?"):
+            if not path.exists() and not self._confirm("Utworzyć plik?", f"JARVIS chce utworzyć plik:\n{path}\n\nCzy zatwierdzasz zapis?"):
                 return {"result": "Użytkownik anulował utworzenie pliku."}
             path.write_text(content, encoding="utf-8")
             return {"result": "Zapisano plik " + str(path)}
@@ -477,7 +477,7 @@ class JarvisTools:
                 raise FileNotFoundError(str(source))
             if destination.exists():
                 raise FileExistsError("Plik docelowy już istnieje. Nie nadpisuję go.")
-            if not self._confirm("Potwierdź przeniesienie pliku", f"Przenieść:\\n{source}\\n\\ndo:\\n{destination}?"):
+            if not self._confirm("Potwierdź przeniesienie pliku", f"Przenieść:\n{source}\n\ndo:\n{destination}?"):
                 return {"result": "Użytkownik anulował przenoszenie."}
             destination.parent.mkdir(parents=True, exist_ok=True)
             source.replace(destination)
@@ -486,7 +486,7 @@ class JarvisTools:
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_file():
                 raise FileNotFoundError(str(path))
-            if not self._confirm("Przenieść plik do Kosza?", f"JARVIS chce przenieść plik do Kosza:\\n{path}\\n\\nMożesz go potem przywrócić. Czy potwierdzasz?"):
+            if not self._confirm("Przenieść plik do Kosza?", f"JARVIS chce przenieść plik do Kosza:\n{path}\n\nMożesz go potem przywrócić. Czy potwierdzasz?"):
                 return {"result": "Użytkownik anulował przeniesienie do Kosza."}
             from send2trash import send2trash
             send2trash(str(path))
@@ -507,7 +507,7 @@ class JarvisTools:
                             break
                 if len(results) >= 80:
                     break
-            if not self._confirm("Udostępnić wyniki wyszukiwania plików?", f"JARVIS chce wysłać do API do 80 nazw/ścieżek znalezionych plików z:\\n{root}\\n\\nCzy zezwalasz?"):
+            if not self._confirm("Udostępnić wyniki wyszukiwania plików?", f"JARVIS chce wysłać do API do 80 nazw/ścieżek znalezionych plików z:\n{root}\n\nCzy zezwalasz?"):
                 return {"result": "Użytkownik odmówił udostępnienia wyników wyszukiwania plików."}
             return {"result": json.dumps(results, ensure_ascii=False)}
         if name == "mouse_move":
@@ -595,7 +595,7 @@ class JarvisTools:
             reason = str(args.get("reason", ""))
             if not re.fullmatch(r"[A-Za-z0-9._-]{3,160}", package_id):
                 raise ValueError("Nieprawidłowy identyfikator winget.")
-            if not self._confirm("Potwierdź instalację programu", f"JARVIS chce zainstalować przez winget:\\n{package_id}\\nPowód: {reason}\\n\\nPobieranie i instalacja pochodzą z repozytorium winget. Czy zatwierdzasz?"):
+            if not self._confirm("Potwierdź instalację programu", f"JARVIS chce zainstalować przez winget:\n{package_id}\nPowód: {reason}\n\nPobieranie i instalacja pochodzą z repozytorium winget. Czy zatwierdzasz?"):
                 return {"result": "Użytkownik odmówił instalacji."}
             completed = subprocess.run(
                 ["winget", "install", "--id", package_id, "--exact", "--accept-package-agreements", "--accept-source-agreements"],
