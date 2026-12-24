@@ -565,18 +565,18 @@ class JarvisApp:
         self.header_window = self.hud_canvas.create_window(0, 0, window=self.header_pill, anchor="ne")
 
         control_frame = tk.Frame(self.root, bg="#071D2B", highlightthickness=1, highlightbackground="#1D6685")
-        self.mic_button = self._button(control_frame, "MIC: ON", self.toggle_mic, primary=True)
+        self.mic_button = self._button(control_frame, "MIKROFON: ON", self.toggle_mic, primary=True)
         self.mic_button.pack(side="left", padx=4, pady=4)
-        self.control_button = self._button(control_frame, "CONTROL", self.toggle_control)
+        self.control_button = self._button(control_frame, "STEROWANIE", self.toggle_control)
         self.control_button.pack(side="left", padx=4, pady=4)
         self.left_controls_window = self.hud_canvas.create_window(0, 0, window=control_frame, anchor="nw")
 
         actions = tk.Frame(self.root, bg="#071D2B", highlightthickness=1, highlightbackground="#1D6685")
-        self._button(actions, "SETTINGS", self.open_settings).pack(side="left", padx=3, pady=3)
-        self._button(actions, "LOG", self.open_chat_log).pack(side="left", padx=3, pady=3)
-        self._button(actions, "SCREEN", self.share_screen).pack(side="left", padx=3, pady=3)
-        self._button(actions, "TRAY", self.hide_to_background).pack(side="left", padx=3, pady=3)
-        self._button(actions, "EXIT", self.confirm_exit).pack(side="left", padx=3, pady=3)
+        self._button(actions, "USTAWIENIA", self.open_settings).pack(side="left", padx=3, pady=3)
+        self._button(actions, "LOGI", self.open_chat_log).pack(side="left", padx=3, pady=3)
+        self._button(actions, "EKRAN", self.share_screen).pack(side="left", padx=3, pady=3)
+        self._button(actions, "ZASOBNIK", self.hide_to_background).pack(side="left", padx=3, pady=3)
+        self._button(actions, "WYJŚCIE", self.confirm_exit).pack(side="left", padx=3, pady=3)
         self.right_actions_window = self.hud_canvas.create_window(0, 0, window=actions, anchor="ne")
 
         composer = tk.Frame(self.root, bg="#071D2B", highlightthickness=1, highlightbackground="#1D6685")
@@ -656,7 +656,7 @@ class JarvisApp:
         canvas.create_oval(cx-R(8), cy-R(8), cx+R(8), cy+R(8), fill="#B5F3FF", outline="", tags="hud")
         self._hud_status_id = canvas.create_text(cx, cy+R(188), text=self.status_text.get().upper(),
                            fill=CYAN, font=(FONT, max(8, R(10)), "bold"), tags="hud")
-        canvas.create_text(cx, cy-R(185), text="NEURAL CORE  //  ACTIVE", fill="#5FAED8",
+        canvas.create_text(cx, cy-R(185), text="RDZEŃ JARVIS  //  AKTYWNY", fill="#5FAED8",
                            font=(FONT, max(7, R(8)), "bold"), tags="hud")
 
         # Left: rotary system selector and vertical sensor rail.
@@ -676,8 +676,8 @@ class JarvisApp:
             canvas.create_oval(x-R(8),y-R(8),x+R(8),y+R(8),outline="#4FB9E8",width=R(2),tags="hud")
         canvas.create_oval(lx-R(25),ly-R(25),lx+R(25),ly+R(25),fill="#0A2B48",outline=CYAN,width=R(2),tags="hud")
         canvas.create_oval(lx-R(12),ly-R(12),lx+R(12),ly+R(12),fill="#54BDEB",outline="",tags="hud")
-        canvas.create_text(lx, ly+R(136), text="SYSTEM MODULES", fill="#66BCE7", font=(FONT,max(7,R(8)),"bold"), tags="hud")
-        for idx,label in enumerate(("APPS","FILES","WEB","WINDOWS","AUDIO")):
+        canvas.create_text(lx, ly+R(136), text="MODUŁY SYSTEMU", fill="#66BCE7", font=(FONT,max(7,R(8)),"bold"), tags="hud")
+        for idx,label in enumerate(("APLIKACJE","PLIKI","SIEĆ","OKNA","DŹWIĘK")):
             yy=ly-R(74)+idx*R(28)
             canvas.create_text(lx-R(172),yy,text=label,anchor="w",fill="#75B4D3",font=(FONT,max(7,R(8))),tags="hud")
             canvas.create_line(lx-R(111),yy,lx-R(79),yy,fill="#174E74",width=R(1),tags="hud")
@@ -710,7 +710,7 @@ class JarvisApp:
             for px,py in poly:
                 pts.extend([gx+px*gr,gy+py*gr])
             canvas.create_polygon(*pts,fill="#0E4D78",outline="#2C8FBD",width=R(1),tags="hud")
-        canvas.create_text(gx,gy+gr+R(17),text="GLOBAL NETWORK",fill="#5CB2DE",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(gx,gy+gr+R(17),text="SIEĆ GLOBALNA",fill="#5CB2DE",font=(FONT,max(7,R(8)),"bold"),tags="hud")
 
         # Human outline visualizer.
         hx,hy=width*0.835,height*0.59
@@ -721,7 +721,7 @@ class JarvisApp:
         canvas.create_line(hx,hy+R(24),hx-R(17),hy+R(65),fill="#62C6EC",width=R(3),tags="hud")
         canvas.create_line(hx,hy+R(24),hx+R(17),hy+R(65),fill="#62C6EC",width=R(3),tags="hud")
         canvas.create_oval(hx-R(31),hy-R(69),hx+R(31),hy+R(69),outline="#164C70",width=R(1),tags="hud")
-        canvas.create_text(hx,hy+R(86),text="OPERATOR LINK",fill="#5CAED6",font=(FONT,max(7,R(7)),"bold"),tags="hud")
+        canvas.create_text(hx,hy+R(86),text="OPERATOR",fill="#5CAED6",font=(FONT,max(7,R(7)),"bold"),tags="hud")
 
         # Right-side system nodes.
         nodes=[("NET",.74,.65),("FILES",.79,.74),("AUDIO",.88,.74),("APPS",.93,.65)]
@@ -737,7 +737,7 @@ class JarvisApp:
         left=width*0.36; right=width*0.66
         canvas.create_rectangle(left,by,right,by+R(62),outline="#1B719F",width=R(1),fill="#061A2B",tags="hud")
         canvas.create_line(left,by+R(20),right,by+R(20),fill="#16527A",width=R(1),tags="hud")
-        canvas.create_text(left+R(14),by+R(11),text="SYSTEM MONITOR",anchor="w",fill="#70C6EA",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(left+R(14),by+R(11),text="MONITOR SYSTEMU",anchor="w",fill="#70C6EA",font=(FONT,max(7,R(8)),"bold"),tags="hud")
         canvas.create_text(left+R(16),by+R(40),text=f"CPU   {getattr(self,'cpu_percent',0):.0f}%     RAM   {self.ram_status.get()}",
                            anchor="w",fill="#91C8E1",font=(FONT,max(7,R(8))),tags="hud")
         canvas.create_text(right-R(14),by+R(40),text=f"API   {self.api_status.get()}    MIC   {self.mic_status.get()}",
@@ -748,16 +748,16 @@ class JarvisApp:
             x=width*0.28+i*width*0.044
             yy=by+R(75)
             canvas.create_line(x,yy,x,yy-R(6 if i%2==0 else 3),fill="#195A80",width=R(1),tags="hud")
-        canvas.create_text(width/2,height-R(15),text="ALWAYS LISTENING  •  LOCAL WAKE WORD  •  CLOUD INTELLIGENCE",
+        canvas.create_text(width/2,height-R(15),text="NASŁUCH AKTYWNY  •  LOKALNE WYBUDZANIE  •  INTELIGENCJA CHMUROWA",
                            fill="#3E86AA",font=(FONT,max(7,R(7)),"bold"),tags="hud")
 
         # Static info panels and live status labels.
-        canvas.create_text(width*0.115,height*0.18,text="LOCAL SYSTEM",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(width*0.115,height*0.18,text="SYSTEM LOKALNY",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
         canvas.create_text(width*0.115,height*0.21,text="WINDOWS 11  /  i5-13450HX",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(8))),tags="hud")
-        canvas.create_text(width*0.115,height*0.245,text="VOICE  /  PHONON PL 40M",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(8))),tags="hud")
-        canvas.create_text(width*0.91,height*0.16,text="NETWORK",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(width*0.115,height*0.245,text="GŁOS  /  PHONON PL 40M",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(8))),tags="hud")
+        canvas.create_text(width*0.91,height*0.16,text="SIEĆ",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
         canvas.create_text(width*0.91,height*0.19,text="GEMINI / FREE TIER",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(7))),tags="hud")
-        canvas.create_text(width*0.91,height*0.22,text="LOCAL AUDIO / PRIVATE",anchor="w",fill="#7AB8D3",font=(FONT,max(6,R(7))),tags="hud")
+        canvas.create_text(width*0.91,height*0.22,text="LOKALNE AUDIO / PRYWATNE",anchor="w",fill="#7AB8D3",font=(FONT,max(6,R(7))),tags="hud")
 
         # Embed functional controls into the hologram.
         canvas.coords(self.header_window,width-20,58)
