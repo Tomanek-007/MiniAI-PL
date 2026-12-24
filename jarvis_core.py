@@ -576,6 +576,7 @@ class JarvisTools:
                 return {"result": "Anulowano zapis — istniejący plik pozostał bez zmian."}
             if not path.exists() and not self._confirm("Utworzyć plik?", f"JARVIS chce utworzyć plik:\n{path}\n\nCzy zatwierdzasz zapis?"):
                 return {"result": "Użytkownik anulował utworzenie pliku."}
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
             return {"result": "Zapisano plik " + str(path)}
         if name == "move_file":
