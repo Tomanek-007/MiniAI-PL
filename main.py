@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import unicodedata
+import uuid
 import wave
 from pathlib import Path
 import tkinter as tk
@@ -25,10 +26,11 @@ VOICE_MODEL = RES_DIR / "voice" / "vosk-model-small-pl-0.22"
 PIPER_VOICE = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx"
 PIPER_CONFIG = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx.json"
 PHONON_MODEL = "hf://gradium/phonon-40m-pl"
-PHONON_DEFAULT_VOICE = "Paweł"
+PHONON_DEFAULT_VOICE = "Michał"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JARVIS"
 CONFIG_PATH = DATA_DIR / "settings.json"
 HISTORY_PATH = DATA_DIR / "history.dpapi"
+REMINDERS_PATH = DATA_DIR / "reminders.dpapi"
 
 BG = "#071421"
 PANEL = "#0C1E30"
@@ -48,12 +50,80 @@ def _normal(text: str) -> str:
     value = unicodedata.normalize("NFKD", str(text).casefold())
     return "".join(ch for ch in value if not unicodedata.combining(ch))
 
+def parse_offline_intent(prompt: str) -> dict | None:
+    """Deterministic local command router. It never uploads text to the API."""
+    value = _normal(prompt).strip().rstrip(" .!?")
+    if value in {"hej", "czesc", "dzien dobry", "dobry wieczor", "witaj"}:
+        return {"kind": "reply", "text": "Dzień dobry, proszę pana. Jestem na miejscu i czekam na polecenia."}
+    if value in {"jak sie nazywasz", "jak masz na imie", "kim jestes"}:
+        return {"kind": "reply", "text": "Nazywam się JARVIS, proszę pana. Nasłuch i głos działają lokalnie. Pełne rozumowanie online wymaga połączenia z API."}
+    if value in {"co potrafisz", "co mozesz robic", "jakie masz funkcje"}:
+        return {"kind": "reply", "text": "W trybie offline mogę otwierać wybrane programy, foldery i ustawienia Windows, sprawdzać zasoby komputera, wyszukiwać w internecie i ustawiać lokalne przypomnienia. Do swobodnej rozmowy, analizy i wieloetapowego planowania potrzebuję API."}
+    apps = {
+        "chrome": "Chrome", "google chrome": "Chrome", "edge": "Edge",
+        "firefox": "Firefox", "notatnik": "Notatnik", "kalkulator": "Kalkulator",
+        "paint": "Paint", "eksplorator": "Eksplorator", "eksplorator plikow": "Eksplorator",
+        "menedzer zadan": "Menedżer zadań", "steam": "Steam", "spotify": "Spotify",
+        "discord": "Discord", "vs code": "Visual Studio Code", "visual studio code": "Visual Studio Code",
+        "word": "Word", "excel": "Excel",
+    }
+    match = re.fullmatch(r"(?:otworz|uruchom|odpal)(?: mi)?\s+(.+)", value)
+    if match and match.group(1).strip() in apps:
+        return {"kind": "open_app", "name": apps[match.group(1).strip()]}
+    sites = {
+        "google": "https://www.google.com", "youtube": "https://www.youtube.com",
+        "wikipedia": "https://pl.wikipedia.org", "github": "https://github.com",
+        "gmail": "https://mail.google.com", "mapy": "https://maps.google.com",
+    }
+    match = re.fullmatch(r"(?:otworz|wejdz na|uruchom)(?: mi)?\s+(.+)", value)
+    if match and match.group(1).strip() in sites:
+        return {"kind": "open_url", "url": sites[match.group(1).strip()]}
+    folders = {
+        "pulpit": "Desktop", "desktop": "Desktop", "dokumenty": "Documents",
+        "dokumentow": "Documents", "pobrane": "Downloads", "obrazy": "Pictures",
+        "zdjecia": "Pictures", "muzyka": "Music", "muzyke": "Music",
+        "wideo": "Videos", "filmy": "Videos",
+    }
+    match = re.fullmatch(r"(?:otworz|pokaz)(?: mi)?\s+(.+)", value)
+    if match and match.group(1).strip() in folders:
+        return {"kind": "open_folder", "folder": folders[match.group(1).strip()]}
+    settings_map = {
+        "ustawienia ekranu": "display", "ustawienia dzwieku": "sound",
+        "ustawienia sieci": "network", "ustawienia bluetooth": "bluetooth",
+        "aktualizacje windows": "update", "ustawienia prywatnosci": "privacy",
+        "ustawienia pamieci": "storage",
+    }
+    if value in settings_map:
+        return {"kind": "settings", "section": settings_map[value]}
+    if value in {"stan systemu", "status komputera", "ile ramu", "ile pamieci", "sprawdz zuzycie pamieci"}:
+        return {"kind": "status"}
+    reminder = re.search(
+        r"(?:przypomnij(?: mi)?|powiadom(?: mnie)?|ustaw przypomnienie)\s+(?:za|po)\s+(\d{1,5})\s+(sekund\w*|minut\w*|godzin\w*)\s*(.*)$",
+        value,
+    )
+    if reminder:
+        amount = float(reminder.group(1))
+        unit = reminder.group(2)
+        delay = amount / 60.0 if unit.startswith("sekund") else amount if unit.startswith("minut") else amount * 60.0
+        message = re.sub(r"^(?:o|ze)\s+", "", reminder.group(3).strip(" .,:;")).strip()
+        return {"kind": "reminder", "delay_minutes": delay, "message": message or "Czas minął."}
+    search_prefix = re.match(r"^(wyszukaj|poszukaj|szukaj w internecie|znajdz w internecie)\s+(.+)$", value)
+    if search_prefix:
+        return {"kind": "search", "query": search_prefix.group(2).strip()}
+    if any(term in value for term in ("jaka jest pogoda", "jaka pogoda", "kurs walut", "najnowsze wiadomosci", "wiadomosci dzisiaj")):
+        return {"kind": "search", "query": prompt.strip()}
+    if value in {"pokaz pulpit", "zminimalizuj wszystkie okna"}:
+        return {"kind": "show_desktop"}
+    return None
+
 def load_settings() -> dict:
-    defaults = {"gemini_free_tier_ack": False, "voice_enabled": True, "wake_enabled": True, "autostart": True, "voice_name": PHONON_DEFAULT_VOICE}
+    defaults = {"gemini_free_tier_ack": False, "voice_enabled": True, "wake_enabled": True, "autostart": True, "offline_mode": False, "voice_name": PHONON_DEFAULT_VOICE}
     try:
         stored = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         if isinstance(stored, dict):
             defaults.update({k: v for k, v in stored.items() if k in defaults})
+            if stored.get("voice_name") == "Paweł":
+                defaults["voice_name"] = "Michał"
     except (OSError, json.JSONDecodeError):
         pass
     return defaults
@@ -413,6 +483,7 @@ class JarvisApp:
         self.mic_enabled = bool(self.settings.get("wake_enabled", True))
         self.voice_enabled = tk.BooleanVar(value=bool(self.settings.get("voice_enabled", True)))
         self.free_tier_ack = tk.BooleanVar(value=bool(self.settings.get("gemini_free_tier_ack", False)))
+        self.offline_mode = tk.BooleanVar(value=bool(self.settings.get("offline_mode", False)))
         self.status_text = tk.StringVar(value="INICJALIZACJA SYSTEMU")
         self.api_status = tk.StringVar(value="BRAK POŁĄCZENIA")
         self.mic_status = tk.StringVar(value="MIKROFON: START")
@@ -423,6 +494,11 @@ class JarvisApp:
         self._ram_restart_pending = False
         self._chat_history: list[dict[str, str]] = []
         self._history_loaded = False
+        self.reminders: list[dict[str, Any]] = []
+        self._reminder_lock = threading.RLock()
+        self.notification_log: list[dict[str, str]] = []
+        self.cpu_percent = 0.0
+        self.ram_usage_mb = 0.0
 
         self.tray_icon = None
         self.tray_thread = None
@@ -431,6 +507,8 @@ class JarvisApp:
         self._build_ui()
         self._setup_tray()
         self._load_chat_history()
+        self._load_reminders()
+        self.root.after(4000, self._reminder_tick)
         if self._chat_history:
             self.add_message("JARVIS", "Witaj ponownie. Jestem gotowy do pracy.")
         else:
@@ -533,11 +611,11 @@ class JarvisApp:
         voice_card = self._card(settings_shell, "Naturalny polski głos / Phonon 40M")
         voice_card.pack(fill="x", pady=(0, 12))
         tk.Label(voice_card, text="Wybierz męski głos:", bg=PANEL, fg=MUTED, font=(FONT, 8)).pack(anchor="w", padx=14)
-        self.voice_combo = ttk.Combobox(voice_card, values=("Paweł", "Łukasz", "Michał"), state="readonly", font=(FONT, 10))
+        self.voice_combo = ttk.Combobox(voice_card, values=("Michał", "Łukasz", "Paweł"), state="readonly", font=(FONT, 10))
         self.voice_combo.set(self.settings.get("voice_name", "Paweł"))
         self.voice_combo.pack(fill="x", padx=12, pady=7)
         self.voice_combo.bind("<<ComboboxSelected>>", self._save_voice_name)
-        tk.Label(voice_card, text="Phonon PL 40M / q8 (~75 MB) • naturalny głos na CPU • działa lokalnie",
+        tk.Label(voice_card, text="Domyślnie Michał — niski, spokojny, męski głos. Phonon PL 40M / q8 (~75 MB) działa lokalnie na CPU.",
                  bg=PANEL, fg=GREEN, font=(FONT, 8), wraplength=500, justify="left").pack(anchor="w", padx=14, pady=(0, 8))
         tk.Label(voice_card, text="Pierwsze uruchomienie wymaga zaakceptowania licencji modelu na Hugging Face. Model jest bezpłatny do użytku niekomercyjnego (CC BY-NC 4.0).",
                  bg=PANEL, fg=YELLOW, font=(FONT, 8), wraplength=500, justify="left").pack(anchor="w", padx=14, pady=(0, 8))
@@ -563,6 +641,9 @@ class JarvisApp:
         bottom_settings.pack(fill="x", side="bottom")
         tk.Checkbutton(bottom_settings, text="Mów odpowiedzi na głos", variable=self.voice_enabled, command=self._save_voice_setting,
                        bg=BG, fg=TEXT, selectcolor=PANEL2, activebackground=BG, activeforeground=TEXT, font=(FONT, 9)).pack(side="left")
+        tk.Checkbutton(bottom_settings, text="Tryb offline — nie wysyłaj tekstu do Gemini", variable=self.offline_mode,
+                       command=self._save_offline_mode, bg=BG, fg=TEXT, selectcolor=PANEL2,
+                       activebackground=BG, activeforeground=TEXT, font=(FONT, 9)).pack(side="left", padx=(14, 0))
         self._button(bottom_settings, "ZAMKNIJ USTAWIENIA", self.settings_window.withdraw).pack(side="right")
         self.settings_window.withdraw()
 
@@ -580,6 +661,7 @@ class JarvisApp:
         actions = tk.Frame(self.root, bg="#071D2B", highlightthickness=1, highlightbackground="#1D6685")
         self._button(actions, "USTAWIENIA", self.open_settings).pack(side="left", padx=3, pady=3)
         self._button(actions, "LOGI", self.open_chat_log).pack(side="left", padx=3, pady=3)
+        self._button(actions, "ALERTY", self.open_notifications).pack(side="left", padx=3, pady=3)
         self._button(actions, "EKRAN", self.share_screen).pack(side="left", padx=3, pady=3)
         self._button(actions, "ZASOBNIK", self.hide_to_background).pack(side="left", padx=3, pady=3)
         self._button(actions, "WYJŚCIE", self.confirm_exit).pack(side="left", padx=3, pady=3)
@@ -686,8 +768,12 @@ class JarvisApp:
         canvas.create_text(lx, ly+R(136), text="MODUŁY SYSTEMU", fill="#66BCE7", font=(FONT,max(7,R(8)),"bold"), tags="hud")
         for idx,label in enumerate(("APLIKACJE","PLIKI","SIEĆ","OKNA","DŹWIĘK")):
             yy=ly-R(74)+idx*R(28)
-            canvas.create_text(lx-R(172),yy,text=label,anchor="w",fill="#75B4D3",font=(FONT,max(7,R(8))),tags="hud")
-            canvas.create_line(lx-R(111),yy,lx-R(79),yy,fill="#174E74",width=R(1),tags="hud")
+            tag="module_"+str(idx)
+            canvas.create_text(lx-R(172),yy,text=label,anchor="w",fill="#75B4D3",font=(FONT,max(7,R(8))),tags=("hud",tag))
+            canvas.create_line(lx-R(111),yy,lx-R(79),yy,fill="#174E74",width=R(1),tags=("hud",tag))
+            canvas.tag_bind(tag,"<Button-1>",lambda _e,module=label:self._handle_hud_module(module))
+            canvas.tag_bind(tag,"<Enter>",lambda _e:canvas.configure(cursor="hand2"))
+            canvas.tag_bind(tag,"<Leave>",lambda _e:canvas.configure(cursor=""))
 
         # Left edge vertical telemetry bar.
         railx=R(42)
@@ -735,9 +821,13 @@ class JarvisApp:
         for label,nx,ny in nodes:
             x,y=width*nx,height*ny
             rr=R(23)
-            canvas.create_oval(x-rr,y-rr,x+rr,y+rr,outline="#2686B8",width=R(2),tags="hud")
-            canvas.create_oval(x-R(7),y-R(7),x+R(7),y+R(7),fill="#1E78A8",outline="#65C8EC",width=R(1),tags="hud")
-            canvas.create_text(x,y+R(34),text=label,fill="#69B7DA",font=(FONT,max(6,R(7)),"bold"),tags="hud")
+            tag="node_"+label.casefold()
+            canvas.create_oval(x-rr,y-rr,x+rr,y+rr,outline="#2686B8",width=R(2),tags=("hud",tag))
+            canvas.create_oval(x-R(7),y-R(7),x+R(7),y+R(7),fill="#1E78A8",outline="#65C8EC",width=R(1),tags=("hud",tag))
+            canvas.create_text(x,y+R(34),text=label,fill="#69B7DA",font=(FONT,max(6,R(7)),"bold"),tags=("hud",tag))
+            canvas.tag_bind(tag,"<Button-1>",lambda _e,module=label:self._handle_hud_module(module))
+            canvas.tag_bind(tag,"<Enter>",lambda _e:canvas.configure(cursor="hand2"))
+            canvas.tag_bind(tag,"<Leave>",lambda _e:canvas.configure(cursor=""))
 
         # Bottom telemetry bands like the reference control console.
         by=height-R(108)
@@ -1176,27 +1266,94 @@ class JarvisApp:
         self.pending_attachments.clear()
         self.submit(prompt, source="text", attachments=attachments)
 
+    def _save_offline_mode(self):
+        self.settings["offline_mode"]=bool(self.offline_mode.get())
+        save_settings(self.settings)
+        if self.offline_mode.get():
+            self.api_status.set("OFFLINE / TEKST LOKALNIE")
+            self._set_status("TRYB OFFLINE — BRAK WYSYŁANIA")
+            self.add_message("JARVIS","Włączyłem tryb offline, proszę pana. Treść wiadomości nie trafia do Gemini.")
+        else:
+            self.api_status.set("ONLINE / GEMINI" if self.api_ready else "API NIEDOSTĘPNE")
+            self._set_status("GOTOWY DO PRACY" if self.api_ready else "TRYB LOKALNY")
+            self.add_message("JARVIS","Tryb online przywrócony, proszę pana.")
+
+    def _run_offline_prompt(self,prompt:str,source:str="text",attachments:list[dict]|None=None):
+        if self.busy:
+            self.add_message("JARVIS","Kończę poprzednie zadanie, proszę pana.")
+            return
+        self.busy=True
+        if self.listener:
+            self.listener.pause()
+        self.send_button.configure(state="disabled")
+        self.add_message("TY",prompt,meta=("GŁOS / OFFLINE" if source=="voice" else "OFFLINE"))
+        voice_on=bool(self.voice_enabled.get())
+
+        def work():
+            try:
+                if attachments:
+                    answer="Załączniki wymagają trybu online. Nie wysłałem ich, proszę pana."
+                else:
+                    intent=parse_offline_intent(prompt)
+                    if not intent:
+                        answer=("Jestem w trybie offline, proszę pana. Mogę otwierać programy, strony, foldery i ustawienia Windows, "
+                                "sprawdzać zasoby komputera, wyszukiwać w internecie bez podsumowania AI i ustawiać przypomnienia. "
+                                "Do swobodnej rozmowy, analizy i wieloetapowego planowania potrzebuję API.")
+                    elif intent["kind"]=="reply":
+                        answer=intent["text"]
+                    elif intent["kind"]=="open_app":
+                        answer=self.tools.execute("open_app",{"name":intent["name"]})["result"]
+                    elif intent["kind"]=="open_url":
+                        answer=self.tools.execute("open_url",{"url":intent["url"]})["result"]
+                    elif intent["kind"]=="open_folder":
+                        folder=Path.home()/intent["folder"]
+                        if not folder.is_dir():
+                            raise FileNotFoundError("Nie znaleziono folderu "+str(folder))
+                        answer=self.tools.execute("open_folder",{"path":str(folder)})["result"]
+                    elif intent["kind"]=="settings":
+                        answer=self.tools.execute("open_windows_settings",{"section":intent["section"]})["result"]
+                    elif intent["kind"]=="status":
+                        import psutil
+                        process=psutil.Process(os.getpid())
+                        vm=psutil.virtual_memory()
+                        cpu=psutil.cpu_percent(interval=0.15)
+                        answer=(f"Stan systemu, proszę pana: JARVIS używa {process.memory_info().rss//(1024*1024)} MB RAM. "
+                                f"Cały Windows wykorzystuje {vm.percent}% pamięci. Procesor: {cpu:.0f}%.")
+                    elif intent["kind"]=="search":
+                        from jarvis_core import web_search
+                        results=web_search(intent["query"],limit=5)
+                        answer="Znalazłem w internecie, proszę pana:\n"+"\n".join(
+                            f"{idx+1}. {item['title']}\n{item['url']}\n{item.get('snippet','')}"
+                            for idx,item in enumerate(results)
+                        )
+                    elif intent["kind"]=="reminder":
+                        reminder=self.schedule_reminder(intent["delay_minutes"],intent["message"])
+                        answer=(f"Przypomnienie ustawione, proszę pana. Powiadomię za "
+                                f"{intent['delay_minutes']:g} minut. Identyfikator: {reminder['id']}.")
+                    elif intent["kind"]=="show_desktop":
+                        answer=self.tools.execute("press_keys",{"keys":["win","d"]})["result"]
+                    else:
+                        answer="Nie znam jeszcze tej lokalnej komendy, proszę pana."
+            except Exception as exc:
+                answer="Nie udało mi się wykonać lokalnej komendy: "+str(exc)
+            speech_error=None
+            if voice_on:
+                try:
+                    self.speaker.speak(answer)
+                except Exception as exc:
+                    speech_error=str(exc)
+            try:
+                self.root.after(0,lambda a=answer,se=speech_error:self._finish(a,se))
+            except tk.TclError:
+                pass
+        threading.Thread(target=work,daemon=True,name="JARVIS-Offline").start()
+
     def submit(self, prompt: str, source: str = "text", attachments: list[dict] | None = None):
         if self.busy:
             self.add_message("JARVIS", "Kończę poprzednie zadanie. Poczekaj chwilę.")
             return
-        if not self.client or not self.api_ready:
-            notice = "Najpierw dodaj bezpłatny klucz Gemini w panelu po prawej i przetestuj połączenie. Klucz utworzysz w Google AI Studio. Nie włączaj rozliczeń, jeśli chcesz pozostać przy zerowym koszcie."
-            self.add_message("JARVIS", notice)
-            if self.listener and self.mic_enabled:
-                self.listener.pause()
-            if self.voice_enabled.get():
-                def speak_setup_notice():
-                    try:
-                        self.speaker.speak(notice)
-                    except Exception:
-                        pass
-                    finally:
-                        if self.listener and self.mic_enabled and not self.busy:
-                            self.listener.resume()
-                threading.Thread(target=speak_setup_notice, daemon=True).start()
-            elif self.listener and self.mic_enabled:
-                self.listener.resume()
+        if self.offline_mode.get() or not self.client or not self.api_ready:
+            self._run_offline_prompt(prompt,source=source,attachments=attachments)
             return
         self.busy = True
         if self.listener:
@@ -1402,6 +1559,197 @@ class JarvisApp:
                 self.root.deiconify()
                 self.root.lift()
 
+    def notify_user(self,title:str,message:str,speak:bool=False):
+        title=str(title or "JARVIS").strip()[:90]
+        message=str(message or "").strip()[:700]
+        if not message:
+            return
+        def display():
+            if self._closing:
+                return
+            record={"time":time.strftime("%H:%M:%S"),"title":title,"message":message}
+            self.notification_log.append(record)
+            self.notification_log=self.notification_log[-80:]
+            notified=False
+            try:
+                if self.tray_icon is not None:
+                    self.tray_icon.notify(message,title)
+                    notified=True
+            except Exception:
+                pass
+            if not notified:
+                try:
+                    popup=tk.Toplevel(self.root)
+                    popup.title(title)
+                    popup.configure(bg=PANEL)
+                    popup.attributes("-topmost",True)
+                    popup.geometry("420x130")
+                    tk.Label(popup,text=title,bg=PANEL,fg=CYAN,font=(FONT,11,"bold")).pack(anchor="w",padx=14,pady=(12,4))
+                    tk.Label(popup,text=message,bg=PANEL,fg=TEXT,font=(FONT,9),wraplength=390,justify="left").pack(anchor="w",padx=14,pady=(0,10))
+                    popup.after(9000,popup.destroy)
+                except Exception:
+                    try:
+                        self.root.bell()
+                    except Exception:
+                        pass
+            self.add_message("JARVIS",f"Powiadomienie — {title}: {message}")
+            if speak and self.voice_enabled.get() and not self.busy:
+                threading.Thread(target=self._speak_notification,args=(f"Proszę pana, {message}",),daemon=True,name="JARVIS-Notification").start()
+        if threading.current_thread() is threading.main_thread():
+            display()
+        else:
+            try:
+                self.root.after(0,display)
+            except tk.TclError:
+                pass
+
+    def _speak_notification(self,text):
+        try:
+            self.speaker.speak(text)
+        except Exception:
+            pass
+
+    def schedule_reminder(self,delay_minutes:float,message:str):
+        delay=float(delay_minutes)
+        text=str(message or "").strip()[:500]
+        if not text:
+            raise ValueError("Treść przypomnienia jest pusta.")
+        if delay<0.1 or delay>43200:
+            raise ValueError("Przypomnienie musi być ustawione od 6 sekund do 30 dni.")
+        reminder={"id":uuid.uuid4().hex[:8],"due_at":time.time()+delay*60.0,"message":text}
+        with self._reminder_lock:
+            self.reminders.append(reminder)
+            self._save_reminders()
+        return {"id":reminder["id"],
+                "due_at_local":time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(reminder["due_at"])),
+                "message":text}
+
+    def list_reminders(self):
+        with self._reminder_lock:
+            return [{"id":x["id"],"due_at_local":time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(x["due_at"])),"message":x["message"]}
+                    for x in sorted(self.reminders,key=lambda item:item["due_at"])]
+
+    def cancel_reminder(self,reminder_id:str):
+        with self._reminder_lock:
+            before=len(self.reminders)
+            self.reminders=[item for item in self.reminders if item.get("id")!=reminder_id]
+            changed=len(self.reminders)!=before
+            if changed:
+                self._save_reminders()
+            return changed
+
+    def _save_reminders(self):
+        import win32crypt
+        DATA_DIR.mkdir(parents=True,exist_ok=True)
+        plain=json.dumps(self.reminders,ensure_ascii=False).encode("utf-8")
+        encrypted=win32crypt.CryptProtectData(plain,"JARVIS reminders",None,None,None,0)
+        temp=REMINDERS_PATH.with_suffix(".tmp")
+        temp.write_bytes(encrypted)
+        temp.replace(REMINDERS_PATH)
+
+    def _load_reminders(self):
+        try:
+            import win32crypt
+            encrypted=REMINDERS_PATH.read_bytes()
+            _description,plain=win32crypt.CryptUnprotectData(encrypted,None,None,None,0)
+            data=json.loads(plain.decode("utf-8"))
+            if isinstance(data,list):
+                now=time.time()
+                self.reminders=[item for item in data
+                                if isinstance(item,dict) and item.get("id") and item.get("message")
+                                and isinstance(item.get("due_at"),(int,float)) and item["due_at"]>now-60][:200]
+        except Exception:
+            self.reminders=[]
+
+    def _reminder_tick(self):
+        if self._closing:
+            return
+        due=[]
+        with self._reminder_lock:
+            now=time.time()
+            due=[item for item in self.reminders if item["due_at"]<=now]
+            if due:
+                due_ids={item["id"] for item in due}
+                self.reminders=[item for item in self.reminders if item["id"] not in due_ids]
+                try:
+                    self._save_reminders()
+                except Exception as exc:
+                    self.add_message("JARVIS","Nie mogłem zapisać stanu przypomnień: "+str(exc))
+        for item in due:
+            self.notify_user("Przypomnienie",item["message"],speak=True)
+        try:
+            self.root.after(4000,self._reminder_tick)
+        except tk.TclError:
+            pass
+
+    def open_notifications(self):
+        window=tk.Toplevel(self.root)
+        window.title("JARVIS — powiadomienia")
+        window.geometry("600x520")
+        window.configure(bg=BG)
+        top=tk.Frame(window,bg=PANEL)
+        top.pack(fill="x",padx=12,pady=12)
+        tk.Label(top,text="CENTRUM POWIADOMIEŃ",bg=PANEL,fg=CYAN,font=(FONT,11,"bold")).pack(side="left",padx=12,pady=10)
+        text=tk.Text(window,bg="#06111E",fg=TEXT,relief="flat",wrap="word",font=(FONT,9),padx=12,pady=12)
+        text.pack(fill="both",expand=True,padx=12,pady=(0,12))
+        reminders=self.list_reminders()
+        text.insert("end","ZAPLANOWANE PRZYPOMNIENIA\n")
+        if reminders:
+            for item in reminders:
+                text.insert("end",f"• {item['due_at_local']} [{item['id']}] {item['message']}\n")
+        else:
+            text.insert("end","Brak zaplanowanych przypomnień.\n")
+        text.insert("end","\nOSTATNIE POWIADOMIENIA\n")
+        for item in reversed(self.notification_log[-40:]):
+            text.insert("end",f"• {item['time']} {item['title']}: {item['message']}\n")
+        text.configure(state="disabled")
+
+    def _handle_hud_module(self,label:str):
+        module=_normal(label)
+        if module in {"aplikacje","apps"}:
+            self.show_app_launcher()
+        elif module in {"pliki","files"}:
+            folder=filedialog.askdirectory(title="Wybierz folder")
+            if folder:
+                try:
+                    os.startfile(folder)
+                except Exception as exc:
+                    messagebox.showerror("Folder",str(exc))
+        elif module in {"siec","web","net"}:
+            self.open_chat_log()
+            self.input.focus_force()
+            self.input.insert("end","Wyszukaj w internecie: ")
+        elif module in {"okna","windows"}:
+            try:
+                self.tools.execute("open_windows_settings",{"section":"system"})
+            except Exception as exc:
+                messagebox.showerror("Ustawienia Windows",str(exc))
+        elif module in {"dzwiek","audio"}:
+            self.toggle_mic()
+
+    def show_app_launcher(self):
+        window=tk.Toplevel(self.root)
+        window.title("JARVIS — aplikacje")
+        window.geometry("430x360")
+        window.configure(bg=BG)
+        tk.Label(window,text="SZYBKIE URUCHAMIANIE",bg=BG,fg=CYAN,font=(FONT,12,"bold")).pack(anchor="w",padx=18,pady=18)
+        grid=tk.Frame(window,bg=BG)
+        grid.pack(fill="both",expand=True,padx=12,pady=(0,12))
+        apps=["Chrome","Edge","Firefox","Notatnik","Kalkulator","Paint","Eksplorator","Steam","Spotify"]
+        for idx,name in enumerate(apps):
+            self._button(grid,name,lambda app=name:self._launch_app_from_hud(app)).grid(row=idx//3,column=idx%3,padx=5,pady=5,sticky="nsew")
+        for col in range(3):
+            grid.columnconfigure(col,weight=1)
+        for row in range(3):
+            grid.rowconfigure(row,weight=1)
+
+    def _launch_app_from_hud(self,name):
+        try:
+            result=self.tools.execute("open_app",{"name":name})
+            self.add_message("JARVIS",result["result"])
+        except Exception as exc:
+            messagebox.showerror("Uruchamianie programu",str(exc))
+
     def close(self):
         self._closing = True
         if self.listener:
@@ -1432,12 +1780,19 @@ def self_test():
         "uia_click", "uia_set_value", "window_action",
         "open_file", "media_control", "computer_power",
         "copy_folder", "move_folder", "delete_folder", "rename_path",
+        "notify_user", "schedule_reminder", "list_reminders", "cancel_reminder",
     }
     assert required.issubset(names)
     assert API_MODEL == "gemini-3.8-flash"
     assert _normal("JARVIS") == "jarvis"
     assert re.search(r"\b(jarvis|jarwis)\b", _normal("Jarvis"))
-    assert len(declarations) >= 28
+    assert len(declarations) >= 32
+    assert parse_offline_intent("otwórz kalkulator") == {"kind": "open_app", "name": "Kalkulator"}
+    assert parse_offline_intent("otwórz dokumenty") == {"kind": "open_folder", "folder": "Documents"}
+    offline_reminder=parse_offline_intent("przypomnij mi za 5 minut o herbacie")
+    assert offline_reminder and offline_reminder["kind"]=="reminder"
+    assert offline_reminder["delay_minutes"]==5
+    assert offline_reminder["message"]=="herbacie"
 
     parsed = _parse_ddg(
         '<a class="result__a" href="https://example.com/a">Wynik <b>pierwszy</b></a>'
