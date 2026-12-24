@@ -624,7 +624,7 @@ class JarvisApp:
         canvas.create_text(28*scale, 25*scale, text="J.A.R.V.I.S.  /  PERSONAL INTELLIGENCE SYSTEM",
                            anchor="w", fill="#6CB4D5", font=(FONT, max(8, R(9)), "bold"), tags="hud")
         now = datetime.now()
-        canvas.create_text(width-28*scale, 25*scale, text=now.strftime("%H:%M:%S   •   %d.%m.%Y"),
+        self._hud_clock_id = canvas.create_text(width-28*scale, 25*scale, text=now.strftime("%H:%M:%S   •   %d.%m.%Y"),
                            anchor="e", fill="#6CB4D5", font=(FONT, max(8, R(9)), "bold"), tags="hud")
 
         # Centre: animated neural reactor and precision reticles.
@@ -635,11 +635,11 @@ class JarvisApp:
         ]:
             rr = R(radius)
             canvas.create_oval(cx-rr, cy-rr, cx+rr, cy+rr, outline=color, width=R(weight), tags="hud")
-        canvas.create_arc(cx-R(145), cy-R(145), cx+R(145), cy+R(145),
+        self._hud_arc1 = canvas.create_arc(cx-R(145), cy-R(145), cx+R(145), cy+R(145),
                           start=phase*2 % 360, extent=74, style="arc", outline=CYAN, width=R(2), tags="hud")
-        canvas.create_arc(cx-R(126), cy-R(126), cx+R(126), cy+R(126),
+        self._hud_arc2 = canvas.create_arc(cx-R(126), cy-R(126), cx+R(126), cy+R(126),
                           start=(-phase*3) % 360, extent=46, style="arc", outline="#3B91C7", width=R(3), tags="hud")
-        canvas.create_arc(cx-R(91), cy-R(91), cx+R(91), cy+R(91),
+        self._hud_arc3 = canvas.create_arc(cx-R(91), cy-R(91), cx+R(91), cy+R(91),
                           start=(phase*4) % 360, extent=112, style="arc", outline="#4EADE0", width=R(2), tags="hud")
         for i in range(96):
             angle = i * math.tau / 96 + phase * 0.004
@@ -654,7 +654,7 @@ class JarvisApp:
         canvas.create_oval(cx-R(42), cy-R(42), cx+R(42), cy+R(42), fill="#061C31", outline=CYAN, width=R(2), tags="hud")
         canvas.create_oval(cx-R(22), cy-R(22), cx+R(22), cy+R(22), fill="#0C5B83", outline="#70D8F7", width=R(2), tags="hud")
         canvas.create_oval(cx-R(8), cy-R(8), cx+R(8), cy+R(8), fill="#B5F3FF", outline="", tags="hud")
-        canvas.create_text(cx, cy+R(188), text=self.status_text.get().upper(),
+        self._hud_status_id = canvas.create_text(cx, cy+R(188), text=self.status_text.get().upper(),
                            fill=CYAN, font=(FONT, max(8, R(10)), "bold"), tags="hud")
         canvas.create_text(cx, cy-R(185), text="NEURAL CORE  //  ACTIVE", fill="#5FAED8",
                            font=(FONT, max(7, R(8)), "bold"), tags="hud")
@@ -873,8 +873,19 @@ class JarvisApp:
     def _animate_hud(self):
         if self._closing:
             return
-        self._draw_hud()
-        self.root.after(90, self._animate_hud)
+        # Animate only a few existing canvas arcs; do not rebuild hundreds of HUD primitives every frame.
+        self._hud_phase = (getattr(self, "_hud_phase", 0) + 2) % 3600
+        try:
+            phase = self._hud_phase
+            self.hud_canvas.itemconfigure(self._hud_arc1, start=(phase * 2) % 360)
+            self.hud_canvas.itemconfigure(self._hud_arc2, start=(-phase * 3) % 360)
+            self.hud_canvas.itemconfigure(self._hud_arc3, start=(phase * 4) % 360)
+            from datetime import datetime
+            self.hud_canvas.itemconfigure(self._hud_clock_id, text=datetime.now().strftime("%H:%M:%S   •   %d.%m.%Y"))
+            self.hud_canvas.itemconfigure(self._hud_status_id, text=self.status_text.get().upper())
+        except (tk.TclError, AttributeError):
+            pass
+        self.root.after(120, self._animate_hud)
 
     def add_message(self, speaker: str, message: str, meta: str | None = None):
         def draw():
