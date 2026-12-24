@@ -8,8 +8,9 @@ on:
       - "main.py"
       - "data/**"
       - "requirements.txt"
-      - ".github/workflows/build-windows.yml"
+      - "LICENSE"
       - "THIRD_PARTY_NOTICES.md"
+      - ".github/workflows/build-windows.yml"
 
 concurrency:
   group: miniai-pl-build-${{ github.ref }}
@@ -21,7 +22,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Pobierz kod
         uses: actions/checkout@v4
@@ -38,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy==1.26.4 cmake ninja huggingface_hub==0.27.1 pyinstaller==6.11.1 vosk==0.3.45 sounddevice==0.5.1
+          python -m pip install numpy==1.26.4 cmake ninja huggingface_hub==0.27.1 pyinstaller==6.11.1 vosk==0.3.45 sounddevice==0.5.1 piper-tts==1.9.2
 
       - name: Zbuduj backend CPU
         shell: pwsh
@@ -49,74 +50,92 @@ jobs:
         run: |
           python -m pip install --no-cache-dir llama-cpp-python==0.3.16
 
-      - name: Pobierz model AI
+      - name: Pobierz lepszy lokalny model rozmowy
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force models | Out-Null
-          python -c "from huggingface_hub import hf_hub_download; import shutil; p=hf_hub_download(repo_id='bartowski/Qwen2.5-0.5B-Instruct-GGUF', filename='Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'); shutil.copy2(p, 'models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf')"
+          python -c "from huggingface_hub import hf_hub_download; import shutil; p=hf_hub_download(repo_id='bartowski/Qwen2.5-1.5B-Instruct-GGUF', filename='Qwen2.5-1.5B-Instruct-Q4_K_M.gguf'); shutil.copy2(p, 'models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf')"
 
-      - name: Pobierz lokalny polski model mowy
+      - name: Pobierz lokalny polski model rozpoznawania mowy
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force voice | Out-Null
-          python -c "import urllib.request, zipfile, io; u='https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip'; b=urllib.request.urlopen(u, timeout=120).read(); zipfile.ZipFile(io.BytesIO(b)).extractall('voice')"
+          python -c "import urllib.request, zipfile, io; u='https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip'; b=urllib.request.urlopen(u, timeout=180).read(); zipfile.ZipFile(io.BytesIO(b)).extractall('voice')"
           if (!(Test-Path voice/vosk-model-small-pl-0.22)) { throw "Nie znaleziono modelu Vosk po rozpakowaniu." }
 
-      - name: Sprawdź składnię, wyszukiwarkę i bazę
+      - name: Pobierz polski męski głos Piper Darkman
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force voices | Out-Null
+          python -c "import urllib.request; base='https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/'; files=['pl_PL-darkman-medium.onnx','pl_PL-darkman-medium.onnx.json']; [(urllib.request.urlretrieve(base+name, 'voices/'+name)) for name in files]"
+          if (!(Test-Path voices/pl_PL-darkman-medium.onnx)) { throw "Brak modelu męskiego głosu Piper." }
+          if (!(Test-Path voices/pl_PL-darkman-medium.onnx.json)) { throw "Brak konfiguracji głosu Piper." }
+
+      - name: Sprawdź składnię, wyszukiwarkę, rozmowę i bazę
         shell: pwsh
         run: |
           python -m py_compile main.py
           python main.py --self-test
           python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 45; print('Knowledge entries:', len(d))"
 
-      - name: Sprawdź dostępność bibliotek głosowych
+      - name: Sprawdź syntezę męskiego głosu
         shell: pwsh
         run: |
-          python -c "import sounddevice, vosk, _sounddevice_data; print('Voice runtime imports OK')"
+          python -c "from piper_tts import PiperVoice; import wave; v=PiperVoice.load('voices/pl_PL-darkman-medium.onnx'); f=wave.open('piper_test.wav','wb'); v.synthesize_wav('Czesc. Jestem MiniAI.', f); f.close(); assert __import__('os').path.getsize('piper_test.wav') > 1000; print('Piper male voice synthesis OK')"
+          Remove-Item piper_test.wav -Force
+
+      - name: Sprawdź biblioteki mikrofonu i TTS
+        shell: pwsh
+        run: |
+          python -c "import sounddevice, vosk, _sounddevice_data, onnxruntime; from piper_tts import PiperVoice; print('Voice runtime imports OK')"
 
       - name: Zbuduj EXE i folder przenośny
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --add-data "data;data" --add-data "voice;voice" main.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --collect-all piper_tts --collect-all onnxruntime --add-data "data;data" --add-data "voice;voice" --add-data "voices;voices" main.py
           New-Item -ItemType Directory -Force dist/MiniAI_PL/models | Out-Null
-          Copy-Item models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
+          Copy-Item models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
           Copy-Item THIRD_PARTY_NOTICES.md dist/MiniAI_PL/
           Copy-Item LICENSE dist/MiniAI_PL/
           @'
           MiniAI PL — instrukcja
           - Rozpakuj cały folder i uruchom MiniAI_PL.exe.
-          - Czat AI działa lokalnie i offline.
-          - Po uruchomieniu mikrofon nasłuchuje lokalnie hasła "Hej Mini".
-          - Po sygnale dźwiękowym wypowiedz polecenie; nie musisz klikać przycisku mikrofonu.
-          - Mikrofon możesz wstrzymać przyciskiem w lewym panelu.
-          - Odpowiedzi są czytane przez syntezator mowy Windows; polski głos zależy od głosów Windows.
-          - Pytania o aktualne informacje i prośby o wyszukanie uruchamiają wyszukiwanie WWW.
-          - Sterowanie komputerem jest ograniczone do jawnie dozwolonych działań.
+          - Model AI działa lokalnie i offline.
+          - Mikrofon nasłuchuje hasła "Hej Mini". Po sygnale powiedz pytanie lub polecenie.
+          - Odpowiedzi czyta lokalny polski męski głos Piper Darkman.
+          - Mikrofon można wstrzymać przyciskiem w lewym panelu.
+          - Prośby o aktualne informacje i wyszukanie uruchamiają kilka wyszukiwarek WWW.
           - Nie przenoś samego EXE poza folder.
           '@ | Set-Content -Encoding UTF8 dist/MiniAI_PL/URUCHOM.txt
           if (!(Test-Path dist/MiniAI_PL/MiniAI_PL.exe)) { throw "Nie znaleziono EXE po kompilacji." }
-          if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu AI." }
-          if (!(Test-Path dist/MiniAI_PL/_internal/voice/vosk-model-small-pl-0.22)) { throw "Brak lokalnego modelu mowy w paczce." }
-          if (!(Test-Path dist/MiniAI_PL/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll)) { throw "Brak biblioteki PortAudio dla mikrofonu." }
+          if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu AI." }
+          if (!(Test-Path dist/MiniAI_PL/_internal/voice/vosk-model-small-pl-0.22)) { throw "Brak lokalnego modelu mowy." }
+          if (!(Test-Path dist/MiniAI_PL/_internal/voices/pl_PL-darkman-medium.onnx)) { throw "Brak męskiego głosu Piper w paczce." }
+          if (!(Test-Path dist/MiniAI_PL/_internal/voices/pl_PL-darkman-medium.onnx.json)) { throw "Brak konfiguracji głosu Piper w paczce." }
+          if (!(Test-Path dist/MiniAI_PL/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll)) { throw "Brak biblioteki PortAudio dla mikrofonu i głośników." }
 
-      - name: Test uruchomienia EXE z lokalnym modelem
+      - name: Test uruchomienia EXE z lokalnym męskim głosem
         shell: pwsh
         run: |
+          $p = Start-Process -FilePath "dist/MiniAI_PL/MiniAI_PL.exe" -ArgumentList "--voice-test" -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "Test głosu EXE zakończył się kodem $($p.ExitCode)." }
+          if (!(Test-Path "dist/MiniAI_PL/VOICE_TEST_OK.wav")) { throw "EXE nie wygenerował audio Piper." }
+          Remove-Item "dist/MiniAI_PL/VOICE_TEST_OK.wav" -Force
           $p = Start-Process -FilePath "dist/MiniAI_PL/MiniAI_PL.exe" -ArgumentList "--smoke" -PassThru -Wait -WindowStyle Hidden
-          if ($p.ExitCode -ne 0) { throw "Test EXE zakończył się kodem $($p.ExitCode)." }
-          if (!(Test-Path "dist/MiniAI_PL/SMOKE_TEST_OK.txt")) { throw "EXE nie załadował modelu lub nie wygenerował odpowiedzi." }
+          if ($p.ExitCode -ne 0) { throw "Test modelu AI zakończył się kodem $($p.ExitCode)." }
+          if (!(Test-Path "dist/MiniAI_PL/SMOKE_TEST_OK.txt")) { throw "EXE nie załadował modelu AI." }
           Remove-Item "dist/MiniAI_PL/SMOKE_TEST_OK.txt" -Force
 
       - name: Spakuj program
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_WINDOWS.zip -Force
+          Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_WINDOWS.zip -CompressionLevel Optimal
 
       - name: Opublikuj wydanie z bezpośrednim pobraniem
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: miniai-v1.2.${{ github.run_number }}
-          name: MiniAI PL v1.2.${{ github.run_number }}
+          tag_name: miniai-v1.3.${{ github.run_number }}
+          name: MiniAI PL v1.3.${{ github.run_number }}
           files: MiniAI_PL_WINDOWS.zip
           make_latest: true
           fail_on_unmatched_files: true
@@ -127,4 +146,4 @@ jobs:
           name: MiniAI_PL_WINDOWS
           path: MiniAI_PL_WINDOWS.zip
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
