@@ -410,6 +410,13 @@ class JarvisTools:
         requested = Path(os.path.expandvars(os.path.expanduser(raw_path.strip())))
         if not requested.is_absolute():
             requested = Path.home() / requested
+        probe = requested
+        while True:
+            if probe.is_symlink():
+                raise PermissionError("Operacje na linkach symbolicznych są zablokowane, aby nie omijać ochrony ścieżek.")
+            if probe.parent == probe:
+                break
+            probe = probe.parent
         resolved = requested.resolve(strict=False)
         # Allow regular files on local fixed drives, not just Documents/Desktop.
         # Windows/system roots and credential stores remain off-limits.
@@ -874,7 +881,7 @@ class JarvisTools:
             if not self._confirm("Potwierdź kopiowanie folderu", f"Skopiować cały folder:\n{source}\n\ndo:\n{destination}? Łącznie około {count} elementów i {total_bytes//1_000_000} MB."):
                 return {"result": "Użytkownik anulował kopiowanie folderu."}
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source, destination)
+            shutil.copytree(source, destination, symlinks=True)
             return {"result": "Skopiowano folder: " + str(destination)}
         if name == "move_folder":
             import shutil
@@ -1075,6 +1082,15 @@ class JarvisTools:
     def _browser_action(self, action: str, text: str = "") -> str:
         self._require_control()
         import pyautogui
+        try:
+            import pygetwindow
+            active = pygetwindow.getActiveWindow()
+            title = (active.title if active else "").casefold()
+        except Exception:
+            title = ""
+        browser_markers = ("chrome", "edge", "firefox", "brave", "opera", "vivaldi")
+        if not any(marker in title for marker in browser_markers):
+            raise PermissionError("Najpierw otwórz i uaktywnij okno przeglądarki. Nie wpiszę adresu ani skrótu do przypadkowej aplikacji.")
         shortcuts = {
             "new_tab": ("ctrl", "t"),
             "back": ("alt", "left"),
