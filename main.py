@@ -279,7 +279,7 @@ class WakeListener:
         if self.running.is_set():
             self.enabled.clear()
             self._flush_audio_queue()
-            time.sleep(0.18)
+            time.sleep(0.08)
             self._flush_audio_queue()
             self.enabled.set()
 
@@ -288,7 +288,7 @@ class WakeListener:
             # Drop microphone frames containing JARVIS's own wake acknowledgement.
             self.enabled.clear()
             self._flush_audio_queue()
-            time.sleep(0.18)
+            time.sleep(0.08)
             self._flush_audio_queue()
             self.command_requested.set()
             self.enabled.set()
@@ -315,6 +315,9 @@ class WakeListener:
             wake_rec = KaldiRecognizer(model, 16000, grammar)
 
             def callback(indata, frames, timing, status):
+                # Do not queue microphone audio while JARVIS is speaking or processing a turn.
+                if not self.running.is_set() or not self.enabled.is_set():
+                    return
                 try:
                     self.audio_queue.put_nowait(bytes(indata))
                 except queue.Full:
