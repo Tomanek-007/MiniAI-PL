@@ -65,6 +65,10 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "create_text_file", "description": "Utwórz plik tekstowy w katalogu użytkownika. Zawsze pokaż użytkownikowi potwierdzenie zapisu; nadpisanie istniejącego pliku wymaga osobnego potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka nowego pliku w katalogu użytkownika"}, "content": {"type": S, "description": "Treść pliku"}}, ["path", "content"])},
         {"name": "move_file", "description": "Przenieś plik pomiędzy folderami użytkownika. Wymaga potwierdzenia i sprawdza, czy plik docelowy nie zostanie nadpisany.", "parameters": _schema({"source": {"type": S, "description": "Ścieżka źródłowa"}, "destination": {"type": S, "description": "Ścieżka docelowa"}}, ["source", "destination"])},
         {"name": "delete_file", "description": "Przenieś plik do Kosza, nigdy nie kasuj trwale. Wymaga osobnego potwierdzenia użytkownika.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka pliku wewnątrz folderów użytkownika"}}, ["path"])},
+        {"name": "copy_folder", "description": "Skopiuj folder i jego zawartość na lokalnym dysku. Wymaga potwierdzenia i nie nadpisuje istniejących folderów.", "parameters": _schema({"source": {"type": S, "description": "Folder źródłowy"}, "destination": {"type": S, "description": "Folder docelowy"}}, ["source", "destination"])},
+        {"name": "move_folder", "description": "Przenieś folder na lokalnym dysku. Wymaga potwierdzenia.", "parameters": _schema({"source": {"type": S, "description": "Folder źródłowy"}, "destination": {"type": S, "description": "Folder docelowy"}}, ["source", "destination"])},
+        {"name": "delete_folder", "description": "Przenieś cały folder do Kosza, nigdy nie kasuj trwale. Wymaga potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu"}}, ["path"])},
+        {"name": "rename_path", "description": "Zmień nazwę pliku lub folderu na lokalnym dysku. Wymaga potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Obecna ścieżka"}, "new_name": {"type": S, "description": "Nowa nazwa bez separatorów ścieżki"}}, ["path", "new_name"])},
         {"name": "search_local_files", "description": "Znajdź pliki w folderach użytkownika po nazwie. Przed wysłaniem listy wyników zapytaj o zgodę.", "parameters": _schema({"query": {"type": S, "description": "Fragment nazwy pliku"}, "folder": {"type": S, "description": "Opcjonalny folder startowy, domyślnie Dokumenty"}}, ["query"])},
         {"name": "mouse_move", "description": "Przesuń kursor. Wymaga aktywnej sesji sterowania komputerem.", "parameters": _schema({"x": {"type": I, "description": "Pozycja X"}, "y": {"type": I, "description": "Pozycja Y"}}, ["x", "y"])},
         {"name": "mouse_drag", "description": "Przeciągnij element z punktu A do B, np. plik w Eksploratorze lub element interfejsu. Wymaga aktywnej sesji sterowania i osobnego potwierdzenia.", "parameters": _schema({"from_x": {"type": I, "description": "Pozycja początkowa X"}, "from_y": {"type": I, "description": "Pozycja początkowa Y"}, "to_x": {"type": I, "description": "Pozycja końcowa X"}, "to_y": {"type": I, "description": "Pozycja końcowa Y"}, "target_hint": {"type": S, "description": "Co jest przeciągane"}}, ["from_x", "from_y", "to_x", "to_y", "target_hint"])},
@@ -561,7 +565,7 @@ class JarvisTools:
             for control in window.descendants():
                 try:
                     info = control.element_info
-                    if not info.is_visible() or not info.is_enabled():
+                    if not info.visible or not info.enabled:
                         continue
                     name = (info.name or "").strip()
                     control_type = (info.control_type or "").strip()
@@ -787,6 +791,66 @@ class JarvisTools:
             destination.parent.mkdir(parents=True, exist_ok=True)
             source.replace(destination)
             return {"result": "Przeniesiono plik do " + str(destination)}
+        if name == "copy_folder":
+            import shutil
+            source = self._safe_user_path(str(args.get("source", "")))
+            destination = self._safe_user_path(str(args.get("destination", "")))
+            if not source.is_dir():
+                raise NotADirectoryError(str(source))
+            if destination.exists():
+                raise FileExistsError("Folder docelowy już istnieje. Nie nadpisuję go.")
+            count = 0
+            total_bytes = 0
+            for root, dirs, files in os.walk(source):
+                count += len(dirs) + len(files)
+                for filename in files:
+                    try:
+                        total_bytes += (Path(root) / filename).stat().st_size
+                    except OSError:
+                        pass
+                if count > 10000 or total_bytes > 2_000_000_000:
+                    raise ValueError("Folder jest zbyt duży do kopiowania przez agenta (limit 10 000 elementów / 2 GB).")
+            if not self._confirm("Potwierdź kopiowanie folderu", f"Skopiować cały folder:\n{source}\n\ndo:\n{destination}? Łącznie około {count} elementów i {total_bytes//1_000_000} MB."):
+                return {"result": "Użytkownik anulował kopiowanie folderu."}
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, destination)
+            return {"result": "Skopiowano folder: " + str(destination)}
+        if name == "move_folder":
+            import shutil
+            source = self._safe_user_path(str(args.get("source", "")))
+            destination = self._safe_user_path(str(args.get("destination", "")))
+            if not source.is_dir():
+                raise NotADirectoryError(str(source))
+            if destination.exists():
+                raise FileExistsError("Folder docelowy już istnieje.")
+            if not self._confirm("Potwierdź przeniesienie folderu", f"Przenieść cały folder:\n{source}\n\ndo:\n{destination}?"):
+                return {"result": "Użytkownik anulował przenoszenie folderu."}
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(destination))
+            return {"result": "Przeniesiono folder do: " + str(destination)}
+        if name == "delete_folder":
+            path = self._safe_user_path(str(args.get("path", "")))
+            if not path.is_dir():
+                raise NotADirectoryError(str(path))
+            if not self._confirm("Przenieść cały folder do Kosza?", f"JARVIS chce przenieść CAŁY folder do Kosza:\n{path}\n\nTo może obejmować wiele plików. Czy potwierdzasz?"):
+                return {"result": "Użytkownik anulował usuwanie folderu."}
+            from send2trash import send2trash
+            send2trash(str(path))
+            return {"result": "Przeniesiono folder do Kosza: " + str(path)}
+        if name == "rename_path":
+            path = self._safe_user_path(str(args.get("path", "")))
+            new_name = str(args.get("new_name", "")).strip()
+            if not new_name or new_name in (".", "..") or any(ch in new_name for ch in "\\/:*?\"<>|"):
+                raise ValueError("Nieprawidłowa nowa nazwa.")
+            destination = self._safe_user_path(str(path.parent / new_name))
+            if destination.exists():
+                raise FileExistsError("Element o takiej nazwie już istnieje.")
+            if not path.exists():
+                raise FileNotFoundError(str(path))
+            if not self._confirm("Potwierdź zmianę nazwy", f"Zmienić nazwę:\n{path}\n\nna:\n{destination.name}?"):
+                return {"result": "Użytkownik anulował zmianę nazwy."}
+            path.rename(destination)
+            return {"result": "Zmieniono nazwę na: " + str(destination)}
         if name == "delete_file":
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_file():
