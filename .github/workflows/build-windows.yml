@@ -159,9 +159,10 @@ jobs:
 
             - API model: Gemini 3.8 Flash (Free Tier; user supplies key)
             - Local wake word: Jarvis
-            - Local male Polish TTS: Piper Darkman
+            - Natural local male Polish TTS: Phonon 40M PL (Paweł / Łukasz / Michał), activated by the user after accepting Hugging Face terms
+            - Piper Darkman as offline fallback
             - Local Vosk speech recognition
-            - Windows mouse, keyboard, apps, browser and file tools
+            - Windows UI Automation, mouse, keyboard, apps, browser, files, folders, media and power tools
             - Consent prompts for files, screenshots and destructive actions
             - Persistent mouse/keyboard/UI Automation permission until revoked
             - RAM monitoring with a 1 GB soft target
