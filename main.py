@@ -285,37 +285,52 @@ SITES = {
 }
 
 def pc_command(prompt):
-    original = prompt.strip()
-    command = norm(original).strip().rstrip(" .,!?:;")
-    command = re.sub(r"^(hej mini|mini ai|mini)\s*[, ]*", "", command)
-    command = re.sub(r"^(prosze|proszę|hej|czy mozesz|mozesz)\s+", "", command)
+    """Jawne, ograniczone akcje systemowe; bez wykonywania poleceń powłoki z modelu."""
+    command = norm(prompt).strip().rstrip(" .,!?:;")
+    command = re.sub(r"^(hej mini(?: ai)?|mini ai|mini)\s*[, ]*", "", command)
+    command = re.sub(r"^(prosze|hej|czy mozesz|mozesz)\s+", "", command)
 
     if command in ("/komendy", "pokaz komendy", "jakie masz komendy"):
         return (
-            "Mogę otwierać Notatnik, Kalkulator, Paint, Menedżer zadań, Eksplorator, "
-            "foldery Pulpit/Dokumenty/Pobrane/Obrazy/Muzyka oraz strony YouTube, Google, "
-            "Wikipedii, GitHuba i Gmaila. Mogę też pokazać pulpit, zmienić głośność, "
-            "wstrzymać multimedia i zablokować komputer. Powiedz po prostu, co mam zrobić. "
-            "Dla bezpieczeństwa nie uruchamiam dowolnych skryptów ani poleceń systemowych."
+            "Mogę otwierać wybrane programy, foldery i strony; szukać w internecie; "
+            "sterować głośnością i multimediami; pokazać pulpit; a także zagrać z Tobą w zgadywanie osoby. "
+            "Powiedz zwyczajnie, co mam zrobić. Nie wykonuję dowolnych poleceń systemowych."
         )
 
+    if any(term in command for term in ("zamialcz", "mialcz", "miaucz", "zrob miau", "zrob miauuu")):
+        return "Miau! Miau! 😺"
+
     if command.startswith("/url "):
-        candidate = original[original.lower().find("/url") + 4:].strip()
+        candidate = command[5:].strip()
+        if not candidate.startswith(("http://", "https://")):
+            candidate = "https://" + candidate
         parsed = urllib.parse.urlparse(candidate)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return "Podaj pełny i poprawny adres zaczynający się od http:// lub https://."
+            return "Nie rozpoznaję tego adresu. Podaj domenę, na przykład example.com."
         webbrowser.open(candidate)
         return "Otwieram podany adres."
 
-    if command in ("pokaz pulpit", "zminimalizuj okna", "minimalizuj okna") and os.name == "nt":
+    music_terms = (
+        "losowa muzyke", "losowa muzyka", "muzyke", "muzyka", "pusc muzyke",
+        "odtworz muzyke", "wlacz muzyke", "zagraj muzyke", "jakas muzyke",
+        "random music", "play music",
+    )
+    if any(term in command for term in music_terms) and any(
+        verb in command for verb in ("otworz", "uruchom", "wlacz", "odpal", "pusc", "odtworz", "zagraj")
+    ):
+        query = urllib.parse.quote_plus("random music mix")
+        webbrowser.open("https://www.youtube.com/results?search_query=" + query)
+        return "Otwieram losową muzykę w YouTube. Wybierz utwór, który chcesz odtworzyć."
+
+    if command in ("pokaz pulpit", "zminimalizuj okna", "minimalizuj okna", "schowaj wszystkie okna") and os.name == "nt":
         user32 = ctypes.windll.user32
         user32.keybd_event(0x5B, 0, 0, 0)
         user32.keybd_event(0x4D, 0, 0, 0)
         user32.keybd_event(0x4D, 0, 2, 0)
         user32.keybd_event(0x5B, 0, 2, 0)
-        return "Pokazuję pulpit."
+        return "Gotowe — pokazuję pulpit."
 
-    if command in ("zablokuj komputer", "zablokuj ekran") and os.name == "nt":
+    if command in ("zablokuj komputer", "zablokuj ekran", "zablokuj windows") and os.name == "nt":
         if not ctypes.windll.user32.LockWorkStation():
             return "Windows nie potwierdził blokady ekranu."
         return "Blokuję komputer."
@@ -327,21 +342,22 @@ def pc_command(prompt):
         key = 0xAF if any(term in command for term in volume_up) else 0xAE if any(term in command for term in volume_down) else 0xAD
         ctypes.windll.user32.keybd_event(key, 0, 0, 0)
         ctypes.windll.user32.keybd_event(key, 0, 2, 0)
-        return "Zmieniam ustawienie głośności."
+        return "Zmieniam głośność."
 
-    if command in ("pauza", "odtworz", "wstrzymaj muzyke", "pauza muzyki", "zatrzymaj muzyke"):
+    if command in ("pauza", "odtworz", "wstrzymaj muzyke", "pauza muzyki", "zatrzymaj muzyke", "nastepny utwor"):
         if os.name != "nt":
             return "Sterowanie multimediami jest dostępne w Windows."
-        ctypes.windll.user32.keybd_event(0xB3, 0, 0, 0)
-        ctypes.windll.user32.keybd_event(0xB3, 0, 2, 0)
-        return "Wysłałem polecenie pauzy lub odtwarzania."
+        key = 0xB0 if command == "nastepny utwor" else 0xB3
+        ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+        ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+        return "Wysyłam polecenie do odtwarzacza."
 
     prefixes = ("otworz ", "uruchom ", "wlacz ", "odpal ", "wejdz na ", "przejdz na ")
     for prefix in prefixes:
         if command.startswith(prefix):
             target = command[len(prefix):].strip()
             target = re.sub(r"^(strone|strona|aplikacje|program|folder|mi|teraz)\s+", "", target)
-            target = target.rstrip(" .,!?:;")
+            target = target.lstrip("/").rstrip(" .,!?:;")
             if target in APPS:
                 try:
                     subprocess.Popen(APPS[target], shell=False)
@@ -361,6 +377,11 @@ def pc_command(prompt):
             if target in SITES:
                 webbrowser.open(SITES[target])
                 return "Otwieram " + target + "."
+            if target in ("ustawienia", "ustawienia windows"):
+                if os.name == "nt":
+                    os.startfile("ms-settings:")
+                    return "Otwieram Ustawienia Windows."
+                return "Ustawienia systemowe są dostępne w Windows."
             if target.startswith(("http://", "https://")):
                 parsed = urllib.parse.urlparse(target)
                 if parsed.netloc:
@@ -370,11 +391,97 @@ def pc_command(prompt):
             if target.startswith("www."):
                 webbrowser.open("https://" + target)
                 return "Otwieram podany adres."
-            if target in ("ustawienia", "ustawienia windows"):
-                os.startfile("ms-settings:")
-                return "Otwieram Ustawienia Windows."
     return None
 
+def quick_reply(prompt):
+    """Stable answers for basic identity and small-talk intents that tiny local models often mishandle."""
+    query = norm(prompt).strip().strip(" .,!?:;")
+    if re.fullmatch(r"(hej|czesc|siema|witaj|halo|dzien dobry|dobry wieczor|yo)", query):
+        return "Hej! Miło Cię słyszeć. Co dziś robimy?"
+    if re.search(r"\b(jak sie nazywasz|jak masz na imie|twoje imie)\b", query):
+        return "Nazywam się MiniAI. Jestem Twoim lokalnym asystentem na komputerze."
+    if re.search(r"\b(jestes sztuczna inteligencja|jestes ai|czy jestes ai|jestes prawdziwa osoba)\b", query):
+        return "Tak — jestem sztuczną inteligencją. Działam lokalnie na Twoim komputerze, a nie jako człowiek."
+    if re.search(r"\b(zgadnij jak mam na imie|jak mam na imie)\b", query):
+        return "Nie znam jeszcze Twojego imienia i nie będę go udawać. Mogę za to spróbować zgadnąć dla zabawy — daj mi jedną wskazówkę."
+    if query in ("learn polish", "naucz mnie polskiego", "chce sie uczyc polskiego"):
+        return "Jasne! Możemy ćwiczyć polski od podstaw. Wolisz zacząć od prostych rozmów, słówek czy gramatyki?"
+    if re.search(r"\b(co mozesz robic|co potrafisz|w czym mozesz pomoc|jakie masz mozliwosci)\b", query):
+        return (
+            "Mogę rozmawiać po polsku, wyjaśniać tematy, pomagać w matematyce i programowaniu, "
+            "pisać oraz poprawiać teksty, szukać aktualnych informacji w internecie, otwierać wybrane "
+            "programy i strony, sterować multimediami oraz rozmawiać z Tobą głosem. "
+            "Możemy też zagrać w zgadywanie znanej osoby."
+        )
+    if re.search(r"\b(nie\??|naprawde\??|serio\??)\b", query) and len(query) < 18:
+        return "Tak. Możesz dopytać, a wyjaśnię dokładniej."
+    return None
+
+PERSONS = [
+    {"name":"Albert Einstein","sex":"mężczyzna","alive":False,"nationality":"niemiecko-szwajcarsko-amerykański","fields":["fizyka","nauka","naukowiec"],"clues":"Teoretyczny fizyk znany z teorii względności."},
+    {"name":"Maria Skłodowska-Curie","sex":"kobieta","alive":False,"nationality":"polsko-francuska","fields":["chemia","fizyka","nauka","naukowiec"],"clues":"Noblistka badająca promieniotwórczość."},
+    {"name":"Robert Lewandowski","sex":"mężczyzna","alive":True,"nationality":"polska","fields":["piłka nożna","sport","piłkarz"],"clues":"Polski napastnik, kapitan reprezentacji."},
+    {"name":"Taylor Swift","sex":"kobieta","alive":True,"nationality":"amerykańska","fields":["muzyka","piosenkarka","pop"],"clues":"Amerykańska piosenkarka i autorka tekstów."},
+    {"name":"Cristiano Ronaldo","sex":"mężczyzna","alive":True,"nationality":"portugalska","fields":["piłka nożna","sport","piłkarz"],"clues":"Portugalski piłkarz znany z gry w ataku."},
+    {"name":"Barack Obama","sex":"mężczyzna","alive":True,"nationality":"amerykańska","fields":["polityka","polityk","prezydent"],"clues":"Były prezydent Stanów Zjednoczonych."},
+    {"name":"Leonardo da Vinci","sex":"mężczyzna","alive":False,"nationality":"włoska","fields":["malarstwo","sztuka","wynalazca","nauka"],"clues":"Renesansowy artysta i wynalazca, autor Mony Lisy."},
+    {"name":"Nikola Tesla","sex":"mężczyzna","alive":False,"nationality":"serbsko-amerykańska","fields":["nauka","wynalazca","elektryczność"],"clues":"Wynalazca i inżynier związany z prądem przemiennym."},
+    {"name":"Serena Williams","sex":"kobieta","alive":True,"nationality":"amerykańska","fields":["tenis","sport","tenisistka"],"clues":"Jedna z najbardziej utytułowanych tenisistek."},
+    {"name":"Dwayne Johnson","sex":"mężczyzna","alive":True,"nationality":"amerykańska","fields":["aktor","film","wrestling","sport"],"clues":"Aktor znany wcześniej także z wrestlingu."},
+    {"name":"Fryderyk Chopin","sex":"mężczyzna","alive":False,"nationality":"polska","fields":["muzyka","kompozytor","fortepian"],"clues":"Polski kompozytor epoki romantyzmu."},
+    {"name":"Walt Disney","sex":"mężczyzna","alive":False,"nationality":"amerykańska","fields":["animacja","film","przedsiębiorca"],"clues":"Twórca studia animacji i postaci Myszki Miki."},
+    {"name":"Adele","sex":"kobieta","alive":True,"nationality":"brytyjska","fields":["muzyka","piosenkarka","soul","pop"],"clues":"Brytyjska wokalistka znana z mocnego głosu."},
+    {"name":"Keanu Reeves","sex":"mężczyzna","alive":True,"nationality":"kanadyjska","fields":["aktor","film"],"clues":"Aktor znany między innymi z Matrixa."},
+    {"name":"Iga Świątek","sex":"kobieta","alive":True,"nationality":"polska","fields":["tenis","sport","tenisistka"],"clues":"Polska tenisistka odnosząca sukcesy w turniejach wielkoszlemowych."},
+]
+
+class PersonGuessGame:
+    def __init__(self):
+        self.person = None
+        self.questions = 0
+
+    def handle(self, prompt):
+        query = norm(prompt)
+        if any(term in query for term in ("zagrajmy w gre", "zagrajmy w zgadywanie", "pomysl o osobie", "wymysl osobe")):
+            self.person = random.choice(PERSONS)
+            self.questions = 0
+            return "Mam już wybraną prawdziwą, znaną osobę. Zadawaj pytania, na które można odpowiedzieć TAK albo NIE. Zobaczymy, czy zgadniesz!"
+        if self.person is None:
+            return None
+        if any(term in query for term in ("poddaje sie", "poddaje się", "nie zgadne", "powiedz kto to")):
+            name = self.person["name"]
+            self.person = None
+            return "To była osoba: " + name + "! Gramy jeszcze raz?"
+        guess = self.person["name"]
+        guess_norm = norm(guess)
+        if guess_norm in query or any(part in query for part in guess_norm.split() if len(part) > 4 and query.startswith("czy to")):
+            self.person = None
+            return "Brawo! Zgadłeś — to była " + guess + ". Chcesz kolejną rundę?"
+        p = self.person
+        answer = None
+        if any(term in query for term in ("mezczyzna", "mezczyzna", "facet", "mezczyzna")):
+            answer = p["sex"] == "mężczyzna"
+        elif any(term in query for term in ("kobieta", "dziewczyna")):
+            answer = p["sex"] == "kobieta"
+        elif any(term in query for term in ("zyje", "zyjaca", "zyjacy", "nadal zyje")):
+            answer = p["alive"]
+        elif any(term in query for term in ("nie zyje", "zmarla", "zmarl", "niezyjaca", "niezyjacy")):
+            answer = not p["alive"]
+        else:
+            for field in p["fields"]:
+                if field in query:
+                    answer = True
+                    break
+            if answer is None and any(term in query for term in ("pilkarz", "pilke nozna", "sportow", "tenis")):
+                answer = bool({"piłka nożna","sport","piłkarz","tenis","tenisistka"} & set(p["fields"]))
+            if answer is None and any(term in query for term in ("polak", "polka", "polski", "polska")):
+                answer = "polska" in p["nationality"]
+            if answer is None and any(term in query for term in ("amerykanin", "amerykanka", "z usa", "ze stanow")):
+                answer = "amerykańska" in p["nationality"]
+        if answer is None:
+            return "Zadaj pytanie, na które mogę odpowiedzieć TAK albo NIE — na przykład o płeć, kraj, zawód albo to, czy ta osoba żyje."
+        self.questions += 1
+        return ("Tak." if answer else "Nie.") + f" To Twoje pytanie nr {self.questions}. Pytaj dalej!"
 def speak(text):
     if os.name != "nt" or not text.strip():
         raise RuntimeError("Syntezator mowy jest dostępny tylko w Windows.")
