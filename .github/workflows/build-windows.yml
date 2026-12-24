@@ -71,7 +71,7 @@ jobs:
       - name: Sprawdź dostępność bibliotek głosowych
         shell: pwsh
         run: |
-          python -c "import sounddevice, vosk, _sounddevice_data; print('Biblioteki głosowe OK')"
+          python -c "import sounddevice, vosk, _sounddevice_data; print('Voice runtime imports OK')"
 
       - name: Zbuduj EXE i folder przenośny
         shell: pwsh
