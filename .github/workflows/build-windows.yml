@@ -9,9 +9,10 @@ on:
       - "data/**"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
+      - "THIRD_PARTY_NOTICES.md"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install cmake ninja huggingface_hub==0.27.1 pyinstaller==6.11.1
+          python -m pip install numpy==1.26.4 cmake ninja huggingface_hub==0.27.1 pyinstaller==6.11.1 vosk==0.3.45 sounddevice==0.5.1
 
       - name: Zbuduj backend CPU
         shell: pwsh
@@ -44,39 +45,60 @@ jobs:
         run: |
           python -m pip install --no-cache-dir llama-cpp-python==0.3.16
 
-      - name: Pobierz mały model GGUF
+      - name: Pobierz model AI
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force models | Out-Null
           python -c "from huggingface_hub import hf_hub_download; import shutil; p=hf_hub_download(repo_id='bartowski/Qwen2.5-0.5B-Instruct-GGUF', filename='Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'); shutil.copy2(p, 'models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf')"
 
-      - name: Sprawdź kod i bazę wiedzy
+      - name: Pobierz lokalny polski model mowy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force voice | Out-Null
+          python -c "import urllib.request, zipfile, io; u='https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip'; b=urllib.request.urlopen(u, timeout=120).read(); zipfile.ZipFile(io.BytesIO(b)).extractall('voice')"
+          if (!(Test-Path voice/vosk-model-small-pl-0.22)) { throw "Nie znaleziono modelu Vosk po rozpakowaniu." }
+
+      - name: Sprawdź składnię i bazę
         shell: pwsh
         run: |
           python -m py_compile main.py
-          python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 30; print('Baza wiedzy:', len(d), 'wpisów')"
+          python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 45; print('Baza wiedzy:', len(d), 'wpisów')"
 
-      - name: Zbuduj aplikację EXE
+      - name: Zbuduj EXE i folder przenośny
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --add-data "data;data" main.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --collect-all vosk --collect-all sounddevice --collect-all cffi --add-data "data;data" --add-data "voice;voice" main.py
           New-Item -ItemType Directory -Force dist/MiniAI_PL/models | Out-Null
           Copy-Item models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
+          Copy-Item THIRD_PARTY_NOTICES.md dist/MiniAI_PL/
           @'
           MiniAI PL — instrukcja
-          1. Rozpakuj cały folder.
-          2. Uruchom MiniAI_PL.exe.
-          3. Zwykły czat działa offline.
-          4. Wpisz /szukaj fraza, aby skorzystać z internetu.
+          - Rozpakuj cały folder i uruchom MiniAI_PL.exe.
+          - Czat tekstowy działa offline.
+          - Przycisk Mów uruchamia rozpoznawanie polskiej mowy offline.
+          - Odpowiedzi głosowe używają syntezatora mowy Windows.
+          - /szukaj fraza wymaga internetu.
+          - Kliknij Komendy, aby zobaczyć sterowanie komputerem.
           Nie przenoś samego EXE poza folder.
           '@ | Set-Content -Encoding UTF8 dist/MiniAI_PL/URUCHOM.txt
           if (!(Test-Path dist/MiniAI_PL/MiniAI_PL.exe)) { throw "Nie znaleziono EXE po kompilacji." }
-          if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu w gotowym folderze." }
+          if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu AI." }
+          if (!(Test-Path dist/MiniAI_PL/_internal/voice/vosk-model-small-pl-0.22)) { throw "Brak lokalnego modelu mowy w paczce." }
+          Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_WINDOWS.zip -Force
 
-      - name: Udostępnij kompletny folder (bez ZIP-a w ZIP-ie)
+      - name: Opublikuj wydanie z bezpośrednim pobraniem
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: miniai-v1.2.${{ github.run_number }}
+          name: MiniAI PL v1.2.${{ github.run_number }}
+          files: MiniAI_PL_WINDOWS.zip
+          make_latest: true
+          fail_on_unmatched_files: true
+
+      - name: Udostępnij tymczasowy artefakt
         uses: actions/upload-artifact@v4
         with:
           name: MiniAI_PL_WINDOWS
-          path: dist/MiniAI_PL/**
+          path: MiniAI_PL_WINDOWS.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
