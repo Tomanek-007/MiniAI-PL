@@ -975,7 +975,7 @@ class JarvisTools:
             hint = str(args.get("target_hint", "")).casefold().strip()
             if not hint:
                 raise ValueError("Przed kliknięciem muszę wskazać, jaki element znajduje się w wybranym miejscu.")
-            danger = ("kup", "zakup", "usun", "usuń", "delete", "remove", "send", "wyslij", "wyślij", "submit", "pay", "payment", "install", "instaluj", "zatwierdz", "zatwierdź", "haslo", "hasło", "password")
+            danger = ("kup", "zakup", "usun", "usuń", "delete", "remove", "send", "wyslij", "wyślij", "submit", "pay", "payment", "install", "instaluj", "zatwierdz", "zatwierdź", "haslo", "hasło", "password", "save", "overwrite", "zapisz", "nadpisz")
             if any(term in hint for term in danger):
                 if not self._confirm("Potwierdź ważne kliknięcie", f"JARVIS chce kliknąć element opisany jako „{hint}” w punkcie {x}, {y}. To może mieć trwałe skutki. Czy potwierdzasz?"):
                     return {"result": "Użytkownik anulował kliknięcie."}
