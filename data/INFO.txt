@@ -1,0 +1,1 @@
+Dane aplikacji MiniAI PL. Model GGUF jest dołączany podczas budowania programu i trafia do folderu models.\n
