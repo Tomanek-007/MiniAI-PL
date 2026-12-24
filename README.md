@@ -1,46 +1,64 @@
 # MiniAI PL
 
-Bezpłatny, lokalny asystent AI do Windows — bez abonamentu, konta w usłudze AI i klucza API.
+Bezpłatny, lokalny asystent AI do Windows — bez abonamentu, limitu wiadomości i klucza API.
 
-## Co robi
+## Co się zmieniło w wersji 1.3
 
-- Czat AI działa lokalnie i offline na modelu Qwen2.5-0.5B-Instruct GGUF Q4.
-- Odświeżony ciemny interfejs z panelem stanu, historią rozmowy i polem wiadomości.
-- Sam uruchamia wyszukiwanie WWW przy prośbach o szukanie oraz pytaniach o aktualne informacje, pogodę, kursy, wiadomości i bieżące osoby/funkcje. Nie trzeba wpisywać /szukaj.
-- Wyszukiwanie próbuje DuckDuckGo HTML, DuckDuckGo Lite i Bing. Do wyszukiwania potrzebny jest internet; serwisy mogą ograniczać automatyczne zapytania.
-- Głos: po uruchomieniu programu lokalny mikrofon nasłuchuje hasła „Hej Mini”. Po krótkim sygnale powiedz polecenie lub pytanie — nie trzeba naciskać przycisku.
-- Nasłuch można wstrzymać/wznowić przełącznikiem w panelu po lewej.
-- Odpowiedzi są domyślnie czytane na głos przez Windows System.Speech. Program wybiera polski głos Windows, jeżeli jest zainstalowany; w przeciwnym razie użyje domyślnego głosu systemowego.
-- Sterowanie komputerem rozpoznaje zwykłe sformułowania, np. „otwórz notatnik”, „uruchom kalkulator”, „otwórz YouTube”, „zwiększ głośność”, „pokaż pulpit”.
-- Historia ostatnich wiadomości jest zapisywana lokalnie w %LOCALAPPDATA%/MiniAI_PL/history.json.
+- **Lepszy model rozmowy:** Qwen2.5-1.5B-Instruct Q4_K_M zamiast modelu 0.5B. Model zajmuje około 0,99 GB na dysku i potrzebuje więcej RAM, ale lepiej radzi sobie z instrukcjami i naturalną rozmową.
+- **Polski męski głos:** Piper Darkman medium. Głos jest dołączony do programu i działa lokalnie; nie zależy od głosów zainstalowanych w Windows ani od internetu.
+- **Automatyczne wyszukiwanie:** pytania o pogodę, aktualności, ceny, kursy i bieżące informacje uruchamiają wyszukiwanie. Próbuje Bing RSS, DuckDuckGo i DuckDuckGo Lite.
+- **Lepsze komendy:** zwykłe sformułowania, np. „otwórz kalkulator”, „otwórz /google”, „otwórz losową muzykę”, „zamiałcz”, „pokaż pulpit”.
+- **Rozmowa i proste odpowiedzi:** MiniAI zna swoje imię, nie udaje braku polskiego języka i potrafi rozpocząć grę w zgadywanie znanej osoby.
+- Nowy test syntezy męskiego głosu i test startu EXE z modelem są częścią procesu budowania.
+
+## Jak rozmawiać
+
+- Wpisz pytanie w oknie rozmowy, albo po uruchomieniu powiedz **„Hej Mini”**.
+- Poczekaj na sygnał i wypowiedz pytanie lub polecenie.
+- MiniAI domyślnie odpowiada na głos męskim głosem Piper Darkman.
+- Mikrofon można wstrzymać przyciskiem w lewym panelu.
+- Przykłady: „Hej Mini, jaka jest dziś pogoda w Chojnicach?”, „Otwórz kalkulator”, „Wyszukaj mi informacje o…”, „Zagrajmy w zgadywanie znanej osoby”, „Zamiałcz”.
 
 ## Głos i prywatność
 
-Rozpoznawanie hasła i poleceń działa lokalnie przez Vosk. Dźwięk nie jest wysyłany do serwera i nie jest zapisywany jako nagranie. Mikrofon pozostaje aktywny po uruchomieniu aplikacji, aż do wstrzymania go w panelu. Możesz powiedzieć „Hej Mini”, zaczekać na sygnał i dopiero wtedy wypowiedzieć polecenie. Gdy asystent przetwarza odpowiedź i mówi, nasłuch jest czasowo wstrzymany, żeby nie rozpoznawał własnego głosu.
+- Rozpoznawanie hasła i mowy działa lokalnie przez Vosk. Dźwięk nie jest wysyłany do serwera i nie jest zapisywany jako nagranie.
+- Mikrofon pozostaje aktywny po uruchomieniu aplikacji, aż do wstrzymania go w panelu. Wybudzenie odbywa się hasłem „Hej Mini”.
+- Synteza odpowiedzi działa lokalnie przez Piper i dołączony polski głos Darkman medium. Nie korzysta z głosu online ani API.
+- Gdy MiniAI myśli i mówi, nasłuch jest czasowo wstrzymany, aby nie rozpoznawał własnego głosu.
+- Polski model Vosk może wykorzystywać około 300 MB RAM podczas nasłuchu. Synteza głosu ładuje dodatkowy model ONNX dopiero przy mówieniu.
 
-Ciągły nasłuch oznacza większe zużycie pamięci niż wcześniejszy tryb przycisku: model Vosk może wykorzystywać około 300 MB RAM, gdy jest załadowany. Jeśli zależy Ci na prywatności lub oszczędzaniu zasobów, wstrzymaj mikrofon przyciskiem z lewego panelu.
+## Wyszukiwanie internetu
 
-## Ograniczenia
+MiniAI sam uruchamia wyszukiwanie przy pytaniach o aktualną pogodę, kursy, wiadomości, bieżące osoby, ceny i przy zwykłych prośbach „wyszukaj mi”, „poszukaj”, „znajdź”. Nie trzeba wpisywać specjalnej komendy.
 
-Qwen2.5-0.5B jest małym modelem, dzięki czemu paczka i zużycie zasobów są niższe. Nie dorównuje większym modelom w złożonym rozumowaniu. Wyszukiwanie WWW poprawia odpowiedzi o aktualnych rzeczach, ale korzysta z publicznych stron wyszukiwarek i nie jest gwarantowane bez limitu ani odporne na blokady/rate limit.
+Aplikacja próbuje Bing RSS, DuckDuckGo HTML i DuckDuckGo Lite. Jeśli serwisy zablokują automatyczny odczyt, otwiera Google z pytaniem i wyraźnie informuje, że nie udało się odczytać wyników. Nie wymyśla wtedy odpowiedzi ani źródeł. Wyszukiwanie wymaga internetu.
 
-Czytanie odpowiedzi korzysta z głosów Windows. Aby uzyskać naturalną polską wymowę, w systemie powinien być zainstalowany polski głos mowy. Jeżeli go nie ma, Windows może użyć innego głosu.
+## Sterowanie komputerem
 
-Sterowanie komputerem jest celowo ograniczone do jawnie dozwolonych działań. Aplikacja nie wykonuje dowolnych skryptów PowerShell/CMD, nie usuwa plików i nie pozwala modelowi samodzielnie uruchamiać dowolnych poleceń.
+MiniAI rozpoznaje dozwolone działania: otwieranie Notatnika, Kalkulatora, Painta, Menedżera zadań, Eksploratora, folderów i popularnych stron; regulację głośności; sterowanie multimediami; pokazanie pulpitu i blokowanie komputera. „Otwórz losową muzykę” pokazuje wyniki muzyki w YouTube.
+
+Sterowanie jest celowo ograniczone do jawnej listy. Model nie uruchamia dowolnych skryptów PowerShell/CMD i nie usuwa plików.
 
 ## Zużycie zasobów
 
-- Model AI: Qwen2.5 0.5B Q4.
-- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 1024, batch 32.
-- Polski model Vosk: około 50 MB na dysku; około 300 MB RAM podczas ciągłego nasłuchu.
-- Synteza mowy korzysta z Windows, bez dodatkowego lokalnego modelu AI.
-- Zwykła rozmowa nie wymaga internetu. Internet jest używany przy wyszukiwaniu.
+- Model AI: Qwen2.5 1.5B Q4_K_M, około 0,99 GB.
+- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 1536, batch 32.
+- Rozpoznawanie głosu: Vosk small PL, około 50 MB na dysku i około 300 MB RAM podczas nasłuchu.
+- Męska synteza głosu: Piper Darkman medium, około 63 MB na dysku; ładowany przy pierwszej odpowiedzi głosowej.
+- Ponieważ MiniAI nasłuchuje hasła „Hej Mini” w tle, korzysta z dodatkowej pamięci w porównaniu z wersją bez trybu hands-free.
 
-## Czy to jest darmowe?
+## Darmowość i licencje
 
-Program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Model Qwen GGUF jest opublikowany na licencji Apache 2.0; Vosk i polski model mowy również mają licencję Apache 2.0; llama-cpp-python ma licencję MIT; sounddevice ma licencję MIT.
+Program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Kod MiniAI jest udostępniony na licencji GPL-3.0-or-later, ponieważ dołączony silnik syntezy Piper ma tę licencję.
 
-Wyszukiwanie WWW wymaga zwykłego dostępu do internetu i podlega zasadom serwisów wyszukiwania. Koszt internetu, sprzętu i prądu nie jest opłatą za MiniAI.
+- Qwen2.5-1.5B-Instruct GGUF: Apache 2.0.
+- llama-cpp-python: MIT.
+- Vosk: Apache 2.0.
+- Piper TTS: GPL-3.0-or-later.
+- Polski głos Piper Darkman medium: model card wskazuje dataset CC0.
+- sounddevice: MIT.
+
+Wyszukiwanie WWW korzysta z publicznych serwisów i podlega ich regulaminom oraz ewentualnym ograniczeniom antybotowym. Koszty internetu, sprzętu i prądu nie są opłatą za MiniAI.
 
 ## Instalacja
 
