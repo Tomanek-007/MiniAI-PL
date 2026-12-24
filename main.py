@@ -1306,6 +1306,7 @@ class JarvisApp:
             import psutil
             process = psutil.Process(os.getpid())
             rss = process.memory_info().rss / (1024 * 1024)
+            self.cpu_percent = psutil.cpu_percent(interval=None)
             self.ram_status.set(f"{rss:.0f} / 1000 MB")
             if rss > 930 and self.listener and self.listener.running.is_set():
                 self.add_message("JARVIS", "Osiągam limit pamięci. Wstrzymuję nasłuch i zwalniam model mowy, aby ograniczyć RAM.")
