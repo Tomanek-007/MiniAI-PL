@@ -327,20 +327,22 @@ class GeminiClient:
                 try:
                     result = tool_executor.execute(name, args)
                     result_text = str(result.get("result", "Gotowe."))
-                    function_response_parts.append({
-                        "functionResponse": {
-                            "name": name,
-                            "response": {"result": result_text[:12000]},
-                        }
-                    })
+                    function_response = {
+                        "name": name,
+                        "response": {"result": result_text[:12000]},
+                    }
+                    if call.get("id"):
+                        function_response["id"] = call["id"]
+                    function_response_parts.append({"functionResponse": function_response})
                     attachment = result.get("attachment")
                     if attachment and attachment.get("mime_type") and attachment.get("data"):
                         # Gemini expects visual content as a separate user message, not as a part of functionResponse.
                         pending_inline_attachments.append(attachment)
                 except Exception as exc:
-                    function_response_parts.append({
-                        "functionResponse": {"name": name, "response": {"error": str(exc)[:1000]}}
-                    })
+                    error_response = {"name": name, "response": {"error": str(exc)[:1000]}}
+                    if call.get("id"):
+                        error_response["id"] = call["id"]
+                    function_response_parts.append({"functionResponse": error_response})
             contents.append({"role": "user", "parts": function_response_parts})
             for attachment in pending_inline_attachments:
                 contents.append({
