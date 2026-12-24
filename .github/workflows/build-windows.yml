@@ -64,7 +64,9 @@ jobs:
       - name: Test Windows Credential Manager
         shell: pwsh
         run: |
-          python -c "import keyring; from keyring.backends.Windows import WinVaultKeyring; keyring.set_keyring(WinVaultKeyring()); key='JARVIS-CI-TEST-KEY'; keyring.set_password('JARVIS-CI-TEST','test',key); assert keyring.get_password('JARVIS-CI-TEST','test') == key; keyring.delete_password('JARVIS-CI-TEST','test'); print('Windows Credential Manager OK')"
+          python main.py --keyring-test
+          if (!(Test-Path JARVIS_KEYRING_TEST_OK.txt)) { throw "Windows Credential Manager test failed." }
+          Remove-Item JARVIS_KEYRING_TEST_OK.txt -Force
 
       - name: Test male Polish TTS
         shell: pwsh
@@ -120,6 +122,11 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "JARVIS smoke test failed with exit code $($p.ExitCode)." }
           if (!(Test-Path "dist/JARVIS/JARVIS_SMOKE_OK.txt")) { throw "JARVIS smoke marker missing." }
           Remove-Item "dist/JARVIS/JARVIS_SMOKE_OK.txt" -Force
+
+          $p = Start-Process -FilePath "dist/JARVIS/JARVIS.exe" -ArgumentList "--keyring-test" -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "Bundled Windows Credential Manager test failed with exit code $($p.ExitCode)." }
+          if (!(Test-Path "dist/JARVIS/JARVIS_KEYRING_TEST_OK.txt")) { throw "Bundled keyring marker missing." }
+          Remove-Item "dist/JARVIS/JARVIS_KEYRING_TEST_OK.txt" -Force
 
           $p = Start-Process -FilePath "dist/JARVIS/JARVIS.exe" -ArgumentList "--voice-test" -PassThru -Wait -WindowStyle Hidden
           if ($p.ExitCode -ne 0) { throw "JARVIS Piper test failed with exit code $($p.ExitCode)." }
