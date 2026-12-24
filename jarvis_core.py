@@ -46,6 +46,8 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "open_app", "description": "Uruchom aplikację Windows lub grę znalezioną w menu Start. Nie uruchamiaj dowolnych plików exe ze stron internetowych.", "parameters": _schema({"name": {"type": S, "description": "Nazwa programu, np. Chrome, Notatnik, Steam, Spotify, Discord, Kalkulator"}}, ["name"])},
         {"name": "browser_action", "description": "Obsłuż przeglądarkę: nowa karta, adres, wstecz, dalej, odśwież, następna karta, zamknij kartę, szukaj na stronie lub przewiń.", "parameters": _schema({"action": {"type": S, "enum": ["new_tab", "address", "back", "forward", "reload", "next_tab", "close_tab", "find", "scroll_down", "scroll_up"], "description": "Czynność przeglądarki"}, "text": {"type": S, "description": "Adres URL lub tekst wyszukiwania, jeśli potrzebny"}}, ["action"])},
         {"name": "computer_status", "description": "Pokaż użycie RAM/CPU i informacje o systemie.", "parameters": _schema({})},
+        {"name": "list_windows", "description": "Pokaż nazwy widocznych okien Windows, aby można było wskazać aktywne okno.", "parameters": _schema({})},
+        {"name": "focus_window", "description": "Ustaw fokus na oknie po jego tytule. Wymaga aktywnej sesji sterowania.", "parameters": _schema({"title": {"type": S, "description": "Fragment tytułu okna"}}, ["title"])},
         {"name": "open_windows_settings", "description": "Otwórz określoną sekcję Ustawień Windows.", "parameters": _schema({"section": {"type": E, "enum": ["display", "sound", "network", "bluetooth", "apps", "update", "privacy", "system", "storage"], "description": "Sekcja ustawień"}}, ["section"])},
         {"name": "list_directory", "description": "Pokaż zawartość folderu użytkownika. Zawsze wymaga osobnego potwierdzenia, bo lista nazw plików jest wysyłana do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz katalogów użytkownika"}}, ["path"])},
         {"name": "read_text_file", "description": "Przeczytaj plik tekstowy użytkownika i przekaż jego treść do rozmowy. Zawsze wymaga osobnego potwierdzenia. Nie używaj do haseł ani plików konfiguracyjnych z sekretami.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka pliku użytkownika"}}, ["path"])},
@@ -377,6 +379,31 @@ class JarvisTools:
             return {"result": self._launch_app(str(args.get("name", "")))}
         if name == "browser_action":
             return {"result": self._browser_action(str(args.get("action", "")), str(args.get("text", "")))}
+        if name == "list_windows":
+            from pywinauto import Desktop
+            titles = []
+            for window in Desktop(backend="uia").windows():
+                try:
+                    title = window.window_text().strip()
+                    if title and title not in titles:
+                        titles.append(title)
+                except Exception:
+                    continue
+                if len(titles) >= 60:
+                    break
+            return {"result": json.dumps(titles, ensure_ascii=False)}
+        if name == "focus_window":
+            self._require_control()
+            from pywinauto import Desktop
+            fragment = str(args.get("title", "")).casefold()
+            for window in Desktop(backend="uia").windows():
+                try:
+                    if fragment in window.window_text().casefold():
+                        window.set_focus()
+                        return {"result": "Uaktywniłem okno: " + window.window_text()}
+                except Exception:
+                    continue
+            raise FileNotFoundError("Nie znalazłem widocznego okna z takim tytułem.")
         if name == "computer_status":
             import psutil
             process = psutil.Process(os.getpid())
@@ -416,6 +443,8 @@ class JarvisTools:
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_file():
                 raise FileNotFoundError(str(path))
+            if path.suffix.casefold() not in {".txt", ".md", ".py", ".json", ".csv", ".log", ".xml", ".html", ".htm", ".yaml", ".yml", ".ini", ".toml"}:
+                raise ValueError("Odczyt narzędziem jest ograniczony do bezpiecznych plików tekstowych. Użyj przycisku PLIK dla PDF/DOCX/obrazów.")
             if path.stat().st_size > 250_000:
                 raise ValueError("Plik jest zbyt duży do jednorazowego wysłania (limit 250 KB).")
             if not self._confirm("Udostępnić plik API?", f"JARVIS chce wysłać treść pliku do Google Gemini:\\n{path}\\n\\nNie wysyłaj plików z hasłami ani sekretami. Czy zezwalasz?"):
@@ -427,7 +456,6 @@ class JarvisTools:
             content = str(args.get("content", ""))
             if len(content) > 500_000:
                 raise ValueError("Treść pliku przekracza limit 500 KB.")
-            path.parent.mkdir(parents=True, exist_ok=True)
             if path.exists() and not self._confirm("Nadpisać plik?", f"Plik już istnieje:\\n{path}\\n\\nCzy na pewno go zastąpić?"):
                 return {"result": "Anulowano zapis — istniejący plik pozostał bez zmian."}
             if not path.exists() and not self._confirm("Utworzyć plik?", f"JARVIS chce utworzyć plik:\\n{path}\\n\\nCzy zatwierdzasz zapis?"):
@@ -559,6 +587,7 @@ class JarvisTools:
         raise ValueError("Nieznane narzędzie: " + name)
 
     def _browser_action(self, action: str, text: str = "") -> str:
+        self._require_control()
         import pyautogui
         shortcuts = {
             "new_tab": ("ctrl", "t"),
