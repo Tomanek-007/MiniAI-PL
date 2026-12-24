@@ -80,6 +80,7 @@ jobs:
           New-Item -ItemType Directory -Force dist/MiniAI_PL/models | Out-Null
           Copy-Item models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
           Copy-Item THIRD_PARTY_NOTICES.md dist/MiniAI_PL/
+          Copy-Item LICENSE dist/MiniAI_PL/
           @'
           MiniAI PL — instrukcja
           - Rozpakuj cały folder i uruchom MiniAI_PL.exe.
