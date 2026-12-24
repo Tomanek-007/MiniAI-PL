@@ -249,6 +249,7 @@ class App:
     def submit(self,prompt):
         if self.chat is None: self.add("MiniAI","Model ładuje się lub wystąpił błąd."); return
         self.add("Ty",prompt); self.busy=True; self.set_controls(False); self.status.set("Pracuję…")
+        speech_enabled = bool(self.speak_on.get())
         def run():
             try:
                 command=pc_command(prompt)
@@ -258,7 +259,7 @@ class App:
                     answer=self.chat.ask("Odpowiedz po polsku na pytanie na podstawie wyników. Podaj źródła i zaznacz, że to krótkie wyniki, nie pełna weryfikacja.\nPytanie: "+q,context); can_speak=True
                 else: answer=self.chat.ask(prompt); can_speak=True
             except Exception as e: answer="Błąd: "+str(e); can_speak=False
-            if can_speak and self.speak_on.get():
+            if can_speak and speech_enabled:
                 try: speak(answer)
                 except Exception: pass
             self.root.after(0,lambda:self.finish(answer))
@@ -272,7 +273,8 @@ class App:
                 phrase=voice_input()
                 self.root.after(0,lambda:self.voice_ready(phrase))
             except Exception as e:
-                self.root.after(0,lambda:self.finish("Nie udało się rozpoznać mowy: "+str(e)))
+                err = str(e)
+                self.root.after(0,lambda error=err:self.finish("Nie udało się rozpoznać mowy: "+error))
         threading.Thread(target=run,daemon=True).start()
     def voice_ready(self,phrase):
         self.busy=False; self.set_controls(True); self.status.set("Rozpoznano: "+phrase[:45]); self.submit(phrase)
