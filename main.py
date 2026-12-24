@@ -110,7 +110,7 @@ def parse_offline_intent(prompt: str) -> dict | None:
     search_prefix = re.match(r"^(wyszukaj|poszukaj|szukaj w internecie|znajdz w internecie)\s+(.+)$", value)
     if search_prefix:
         return {"kind": "search", "query": search_prefix.group(2).strip()}
-    if any(term in value for term in ("jaka jest pogoda", "jaka pogoda", "kurs walut", "najnowsze wiadomosci", "wiadomosci dzisiaj")):
+    if "pogoda" in value or any(term in value for term in ("kurs walut", "najnowsze wiadomosci", "wiadomosci dzisiaj")):
         return {"kind": "search", "query": prompt.strip()}
     if value in {"pokaz pulpit", "zminimalizuj wszystkie okna"}:
         return {"kind": "show_desktop"}
@@ -512,7 +512,7 @@ class JarvisApp:
         if self._chat_history:
             self.add_message("JARVIS", "Witaj ponownie. Jestem gotowy do pracy.")
         else:
-            self.add_message("JARVIS", "System gotowy. Dodaj bezpłatny klucz Gemini w panelu po prawej, zaakceptuj zasady Free Tier, a potem powiedz „Jarvis”. Mikrofon działa lokalnie i nie wysyła nagrań do chmury.")
+            self.add_message("JARVIS", "Dzień dobry, proszę pana. Dodaj bezpłatny klucz Gemini, gdy chcesz prowadzić swobodną rozmowę online. Tryb offline obsługuje lokalne polecenia, przypomnienia i wyszukiwanie bez podsumowania AI. Mikrofon działa lokalnie i nie wysyła nagrań do chmury.")
         self._configure_api()
         self._setup_autostart()
         self._start_wake_listener()
@@ -1163,7 +1163,7 @@ class JarvisApp:
         self._set_status("JARVIS WYBUDZONY", mic="SŁUCHAM POLECENIA")
         def acknowledge():
             try:
-                self.speaker.speak("Tak, słucham.")
+                self.speaker.speak("Tak, proszę pana, słucham.")
             except Exception:
                 pass
             if self.listener and self.mic_enabled and not self.busy:
@@ -1604,10 +1604,16 @@ class JarvisApp:
                 pass
 
     def _speak_notification(self,text):
+        listener=self.listener
+        if listener and self.mic_enabled:
+            listener.pause()
         try:
             self.speaker.speak(text)
         except Exception:
             pass
+        finally:
+            if listener and self.mic_enabled and self.listener is listener:
+                listener.resume()
 
     def schedule_reminder(self,delay_minutes:float,message:str):
         delay=float(delay_minutes)
@@ -1881,23 +1887,22 @@ def keyring_test():
 def voice_test():
     output = APP_DIR / "JARVIS_VOICE_TEST.wav"
     text = "Dzień dobry. Jestem Jarvis. W czym mogę pomóc?"
-    try:
-        # In CI there is no Hugging Face consent token, so verify the small offline fallback.
-        # The Phonon engine is also import-checked; users enable its gated Polish checkpoint in Settings.
-        import ptts
-        from piper_tts import PiperVoice, SynthesisConfig
-        if os.environ.get("HF_TOKEN"):
-            speaker = PhononSpeaker(lambda: "Paweł")
-            tts = speaker._load_phonon()
-            tts.save(str(output), text, voice="Paweł")
-        else:
-            voice = PiperVoice.load(str(PIPER_VOICE))
-            with wave.open(str(output), "wb") as wav:
-                voice.synthesize_wav(text, wav, syn_config=SynthesisConfig())
-        data = output.read_bytes()
-        if len(data) < 1000 or data[:4] != b"RIFF":
-            raise RuntimeError("Syntezator nie wygenerował prawidłowego WAV.")
-        (APP_DIR / "JARVIS_VOICE_TEST_OK.txt").write_text("OK", encoding="utf-8")
+    # In CI there is no Hugging Face consent token, so verify the small offline fallback.
+    # The Phonon runtime is import-checked separately; users enable its gated Polish checkpoint in Settings.
+    import ptts
+    from piper_tts import PiperVoice, SynthesisConfig
+    if os.environ.get("HF_TOKEN"):
+        speaker = PhononSpeaker(lambda: "Michał")
+        tts = speaker._load_phonon()
+        tts.save(str(output), text, voice="Michał")
+    else:
+        voice = PiperVoice.load(str(PIPER_VOICE))
+        with wave.open(str(output), "wb") as wav:
+            voice.synthesize_wav(text, wav, syn_config=SynthesisConfig())
+    data = output.read_bytes()
+    if len(data) < 1000 or data[:4] != b"RIFF":
+        raise RuntimeError("Syntezator nie wygenerował prawidłowego WAV.")
+    (APP_DIR / "JARVIS_VOICE_TEST_OK.txt").write_text("OK", encoding="utf-8")
 
 def phonon_test():
     token = get_hf_token()
