@@ -58,6 +58,9 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "window_action", "description": "Zminimalizuj, zmaksymalizuj, przywróć lub zamknij wskazane okno Windows. Zamykanie wymaga potwierdzenia.", "parameters": _schema({"window_title": {"type": S, "description": "Fragment tytułu okna"}, "action": {"type": S, "enum": ["minimize", "maximize", "restore", "close"], "description": "Akcja okna"}}, ["window_title", "action"])},
         {"name": "open_windows_settings", "description": "Otwórz określoną sekcję Ustawień Windows.", "parameters": _schema({"section": {"type": E, "enum": ["display", "sound", "network", "bluetooth", "apps", "update", "privacy", "system", "storage"], "description": "Sekcja ustawień"}}, ["section"])},
         {"name": "open_folder", "description": "Otwórz folder użytkownika w Eksploratorze Windows. Nie wysyła zawartości folderu do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz profilu użytkownika"}}, ["path"])},
+        {"name": "open_file", "description": "Otwórz plik użytkownika w domyślnej aplikacji Windows (bez wysyłania treści do API).", "parameters": _schema({"path": {"type": S, "description": "Pełna ścieżka pliku na lokalnym dysku"}}, ["path"])},
+        {"name": "media_control", "description": "Steruj multimediami i głośnością Windows.", "parameters": _schema({"action": {"type": S, "enum": ["volume_up", "volume_down", "mute", "play_pause", "next_track", "previous_track"], "description": "Akcja multimedialna"}}, ["action"])},
+        {"name": "computer_power", "description": "Zablokuj, uśpij, wyloguj, uruchom ponownie lub wyłącz komputer. Każda akcja wymaga osobnego potwierdzenia.", "parameters": _schema({"action": {"type": S, "enum": ["lock", "sleep", "sign_out", "restart", "shutdown"], "description": "Akcja zasilania Windows"}}, ["action"])},
         {"name": "create_directory", "description": "Utwórz folder w profilu użytkownika. Zawsze wymaga potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka nowego folderu w profilu użytkownika"}}, ["path"])},
         {"name": "copy_file", "description": "Skopiuj plik wewnątrz katalogów użytkownika. Wymaga potwierdzenia, nie nadpisuje istniejących plików.", "parameters": _schema({"source": {"type": S, "description": "Ścieżka źródłowa"}, "destination": {"type": S, "description": "Ścieżka kopii"}}, ["source", "destination"])},
         {"name": "list_directory", "description": "Pokaż zawartość folderu użytkownika. Zawsze wymaga osobnego potwierdzenia, bo lista nazw plików jest wysyłana do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz katalogów użytkownika"}}, ["path"])},
@@ -713,6 +716,64 @@ class JarvisTools:
                 raise ValueError("Nieznana sekcja ustawień.")
             os.startfile(target)
             return {"result": "Otworzyłem Ustawienia Windows: " + str(args["section"])}
+        if name == "open_file":
+            path = self._safe_user_path(str(args.get("path", "")))
+            if not path.is_file():
+                raise FileNotFoundError(str(path))
+            os.startfile(str(path))
+            return {"result": "Otworzyłem plik w domyślnej aplikacji Windows: " + str(path.name)}
+        if name == "media_control":
+            import pyautogui
+            keys = {
+                "volume_up": "volumeup",
+                "volume_down": "volumedown",
+                "mute": "volumemute",
+                "play_pause": "playpause",
+                "next_track": "nexttrack",
+                "previous_track": "prevtrack",
+            }
+            action = str(args.get("action", ""))
+            key = keys.get(action)
+            if not key:
+                raise ValueError("Nieznana akcja multimedialna.")
+            pyautogui.press(key)
+            return {"result": "Wykonałem sterowanie multimediami: " + action}
+        if name == "computer_power":
+            import ctypes
+            import subprocess
+            action = str(args.get("action", ""))
+            labels = {
+                "lock": "zablokować komputer",
+                "sleep": "uśpić komputer",
+                "sign_out": "wylogować bieżącego użytkownika",
+                "restart": "uruchomić komputer ponownie",
+                "shutdown": "wyłączyć komputer",
+            }
+            if action not in labels:
+                raise ValueError("Nieznana akcja zasilania.")
+            warning = {
+                "lock": "Zablokuję bieżącą sesję Windows. Będzie potrzebne ponowne logowanie.",
+                "sleep": "Komputer przejdzie w stan uśpienia. JARVIS nie będzie nasłuchiwał podczas uśpienia.",
+                "sign_out": "Zostaniesz wylogowany. Niezapisane dane mogą zostać utracone.",
+                "restart": "Komputer zostanie uruchomiony ponownie za 30 sekund. Niezapisane dane mogą zostać utracone.",
+                "shutdown": "Komputer zostanie wyłączony za 30 sekund. JARVIS przestanie działać.",
+            }[action]
+            if not self._confirm("Potwierdź akcję zasilania", f"JARVIS chce {labels[action]}.\n\n{warning}\n\nCzy potwierdzasz?"):
+                return {"result": "Użytkownik anulował akcję zasilania."}
+            if action == "lock":
+                if not ctypes.windll.user32.LockWorkStation():
+                    raise ctypes.WinError()
+            elif action == "sleep":
+                result = ctypes.windll.powrprof.SetSuspendState(False, True, False)
+                if not result:
+                    raise ctypes.WinError()
+            elif action == "sign_out":
+                subprocess.run(["shutdown.exe", "/l"], check=True, timeout=10)
+            elif action == "restart":
+                subprocess.run(["shutdown.exe", "/r", "/t", "30", "/c", "JARVIS — restart na żądanie użytkownika"], check=True, timeout=10)
+            elif action == "shutdown":
+                subprocess.run(["shutdown.exe", "/s", "/t", "30", "/c", "JARVIS — wyłączenie na żądanie użytkownika"], check=True, timeout=10)
+            return {"result": "Zleciłem systemowi Windows: " + labels[action] + "."}
         if name == "open_folder":
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_dir():
