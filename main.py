@@ -779,6 +779,13 @@ class JarvisApp:
             self.control_status.set("STEROWANIE: AKTYWNE 15 MIN")
             self.add_message("JARVIS", "Sesja sterowania aktywna przez 15 minut. Możesz ją przerwać w dowolnej chwili.")
 
+    def on_control_granted(self):
+        if self._closing:
+            return
+        self.control_button.configure(text="ZATRZYMAJ STEROWANIE")
+        self.control_status.set("STEROWANIE: AKTYWNE 15 MIN")
+        self.add_message("JARVIS", "Zgoda zapisana. Sesja myszy i klawiatury jest aktywna przez 15 minut.")
+
     def ask_permission(self, title: str, detail: str) -> bool:
         if self._closing:
             return False
@@ -817,8 +824,21 @@ class JarvisApp:
             self.add_message("JARVIS", "Kończę poprzednie zadanie. Poczekaj chwilę.")
             return
         if not self.client or not self.api_ready:
-            self.add_message("JARVIS", "Najpierw dodaj klucz Gemini w panelu po prawej i przetestuj połączenie. Klucz uzyskasz bezpłatnie w Google AI Studio.")
+            notice = "Najpierw dodaj bezpłatny klucz Gemini w panelu po prawej i przetestuj połączenie. Klucz utworzysz w Google AI Studio. Nie włączaj rozliczeń, jeśli chcesz pozostać przy zerowym koszcie."
+            self.add_message("JARVIS", notice)
             if self.listener and self.mic_enabled:
+                self.listener.pause()
+            if self.voice_enabled.get():
+                def speak_setup_notice():
+                    try:
+                        self.speaker.speak(notice)
+                    except Exception:
+                        pass
+                    finally:
+                        if self.listener and self.mic_enabled and not self.busy:
+                            self.listener.resume()
+                threading.Thread(target=speak_setup_notice, daemon=True).start()
+            elif self.listener and self.mic_enabled:
                 self.listener.resume()
             return
         self.busy = True
@@ -850,7 +870,18 @@ class JarvisApp:
                 self.root.after(0, lambda: self._finish(answer, speech_error))
             except Exception as exc:
                 error = str(exc)
-                self.root.after(0, lambda: self._finish("Nie udało mi się dokończyć zadania: " + error, None))
+                error_answer = "Nie udało mi się dokończyć zadania: " + error
+                speech_error = None
+                if voice_on:
+                    try:
+                        self.root.after(0, lambda: self._set_status("INFORMACJA O BŁĘDZIE"))
+                        self.speaker.speak(error_answer)
+                    except Exception as voice_exc:
+                        speech_error = str(voice_exc)
+                try:
+                    self.root.after(0, lambda a=error_answer, se=speech_error: self._finish(a, se))
+                except tk.TclError:
+                    pass
         threading.Thread(target=work, daemon=True, name="JARVIS-Agent").start()
 
     def _finish(self, answer: str, speech_error: str | None = None):
