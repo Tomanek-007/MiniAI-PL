@@ -847,7 +847,7 @@ class JarvisApp:
                 pystray.MenuItem("Pokaż JARVIS",lambda icon,item:self.root.after(0,self.show_from_tray),default=True),
                 pystray.MenuItem("Wstrzymaj / wznów nasłuch",lambda icon,item:self.root.after(0,self.toggle_mic)),
                 pystray.MenuItem("Otwórz komunikację",lambda icon,item:self.root.after(0,self.open_chat_log)),
-                pystray.MenuItem("Zakończ JARVIS",lambda icon,item:self.root.after(0,self.confirm_exit)),
+                pystray.MenuItem("Zakończ JARVIS",lambda icon,item:self.root.after(0,self._tray_exit)),
             )
             self.tray_icon=pystray.Icon("JARVIS",image,"JARVIS aktywny — nasłuchuje hasła",menu)
             self.tray_thread=threading.Thread(target=self.tray_icon.run,daemon=True,name="JARVIS-Tray")
@@ -865,6 +865,10 @@ class JarvisApp:
         self.root.lift()
         self.root.focus_force()
         self._draw_hud()
+
+    def _tray_exit(self):
+        self.show_from_tray()
+        self.root.after(180, self.confirm_exit)
 
     def _animate_hud(self):
         if self._closing:
@@ -1336,17 +1340,29 @@ class JarvisApp:
     def hide_to_background(self):
         if self._closing:
             return
-        self.root.iconify()
+        self._setup_tray()
+        self.root.withdraw()
         self.status_text.set("JARVIS DZIAŁA W TLE")
-        self.header_pill.configure(text="● JARVIS ACTIVE IN BACKGROUND")
+        try:
+            self.header_pill.configure(text="● JARVIS ACTIVE IN BACKGROUND")
+            if self.tray_icon:
+                self.tray_icon.title = "JARVIS aktywny — nasłuchuje hasła"
+        except Exception:
+            pass
 
     def confirm_exit(self):
+        if self._closing:
+            return
+        self.root.deiconify()
         if messagebox.askyesno(
             "Zakończyć JARVIS?",
-            "Zatrzymam nasłuch hasła Jarvis, głos i wszystkie sesje sterowania. Czy na pewno zakończyć program?",
+            "Zatrzymam nasłuch mikrofonu, głos, ikonę zasobnika i wszystkie sesje sterowania. "
+            "Po zakończeniu program nie będzie słuchał hasła „Jarvis”, dopóki nie uruchomisz go ponownie. Czy na pewno zakończyć?",
             parent=self.root,
         ):
             self.close()
+        else:
+            self.root.withdraw()
 
     def close(self):
         self._closing = True
@@ -1355,6 +1371,12 @@ class JarvisApp:
             self.listener.join(2)
         self.speaker.stop()
         self.tools.revoke_control()
+        try:
+            if self.tray_icon:
+                self.tray_icon.stop()
+                self.tray_icon = None
+        except Exception:
+            pass
         self.root.destroy()
 
 def self_test():
