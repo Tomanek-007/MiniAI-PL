@@ -1,16 +1,14 @@
-# MiniAI PL — informacje o licencjach
+# MiniAI PL — informacje o licencjach komponentów
 
-Projekt jest udostępniany bez opłat za licencję i bez kluczy API. Zawiera następujące składniki osób trzecich:
-
-- Qwen2.5-0.5B-Instruct Q4_K_M GGUF: Apache License 2.0. Model i quant: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
+- MiniAI PL application code: GPL-3.0-or-later (see LICENSE).
+- Qwen2.5-1.5B-Instruct Q4_K_M GGUF: Apache License 2.0. Model/quant: https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
 - llama-cpp-python: MIT. https://github.com/abetlen/llama-cpp-python
-- Vosk API i polski model vosk-model-small-pl-0.22: Apache License 2.0. https://github.com/alphacep/vosk-api oraz https://alphacephei.com/vosk/models
+- Vosk API and vosk-model-small-pl-0.22: Apache License 2.0. https://github.com/alphacep/vosk-api and https://alphacephei.com/vosk/models
 - python-sounddevice: MIT. https://github.com/spatialaudio/python-sounddevice
-- PyInstaller: GPL z wyjątkiem licencyjnym dla bootloadera; szczegóły: https://pyinstaller.org/en/stable/license.html
-- Tkinter, ctypes, subprocess, urllib i pozostałe użyte moduły standardowe: biblioteka standardowa CPython.
+- Piper TTS engine: GPL-3.0-or-later. https://github.com/OHF-Voice/piper1-gpl
+- Piper Polish Darkman medium voice: model card says Polish (pl_PL), one speaker, medium quality, and CC0 training dataset. Voice files are from https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/darkman/medium
+- PyInstaller: GPL with an exception allowing distribution of applications built with PyInstaller under a different license; see https://pyinstaller.org/en/stable/license.html
+- ONNX Runtime: MIT. https://github.com/microsoft/onnxruntime
+- Tkinter, ctypes, subprocess, urllib and other Python standard modules: Python Software Foundation License.
 
-Funkcje głosowe:
-- Rozpoznawanie mowy działa lokalnie przez Vosk. Mały polski model ma ok. 50 MB na dysku i według dokumentacji Vosk może wykorzystywać ok. 300 MB RAM podczas działania.
-- Synteza mowy korzysta z mechanizmu System.Speech/SAPI dostępnego w Windows. Polski głos zależy od bezpłatnego głosu języka polskiego zainstalowanego w systemie Windows.
-
-Brak abonamentu, limitu zapytań lub API w samej aplikacji. Koszty dostępu do internetu, energii, sprzętu i ewentualnych opłat operatora nie są częścią programu. Usługi zewnętrzne, takie jak wyszukiwarka internetowa i GitHub, podlegają własnym regulaminom, limitom i zasadom przechowywania.
+All AI and speech components run locally. No paid API or subscription is included. Web searches use public search engines and are subject to their own terms and anti-bot limits.
