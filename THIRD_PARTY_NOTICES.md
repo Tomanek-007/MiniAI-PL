@@ -5,7 +5,7 @@
 - Vosk API and vosk-model-small-pl-0.22: Apache License 2.0. https://github.com/alphacep/vosk-api and https://alphacephei.com/vosk/models
 - Phonon Python/Rust runtime (ptts): MIT OR Apache-2.0. https://github.com/gradium-ai/xn-ptts
 - Phonon Polish 40M checkpoint (gradium/phonon-40m-pl): CC BY-NC 4.0; weights are downloaded by the user after accepting Hugging Face terms. https://huggingface.co/gradium/phonon-40m-pl
-- Phonon voice catalog (gradium/phonon-voices): CC BY-NC 4.0; the selected Polish male voice (Paweł, Łukasz or Michał) is downloaded after accepting the model terms. https://huggingface.co/gradium/phonon-voices
+- Phonon voice catalog (gradium/phonon-voices): Apache-2.0; the selected Polish male voice (Paweł, Łukasz or Michał) is downloaded after accepting the model terms. https://huggingface.co/gradium/phonon-voices
 - Piper TTS engine fallback: GPL-3.0-or-later. https://github.com/OHF-Voice/piper1-gpl
 - Piper Polish Darkman medium fallback voice: voice repository declares MIT; model card notes Polish (pl_PL), one speaker and CC0 training dataset. https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/darkman/medium
 - python-sounddevice: MIT. https://github.com/spatialaudio/python-sounddevice
@@ -24,3 +24,5 @@
 - Tkinter, ctypes, subprocess, urllib, winreg, wave and other Python standard modules: Python Software Foundation License.
 
 Microphone processing and Phonon TTS are local. Only transcribed chat text is sent to Gemini after API consent. File/screenshot/window structure content requires one-time confirmation before upload. Keys are not included in this repository.
+
+- Windows DPAPI is provided by Windows cryptographic APIs and is used to encrypt local chat history and reminder text for the current Windows user.
