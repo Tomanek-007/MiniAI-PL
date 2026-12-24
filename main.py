@@ -475,9 +475,9 @@ class JarvisApp:
 
         privacy = self._card(right, "Prywatność API")
         privacy.pack(fill="x", pady=(0, 10))
-        tk.Label(privacy, text="Darmowy Gemini może wykorzystywać treści do ulepszania usług Google. Nie wysyłaj haseł ani danych poufnych.",
+        tk.Label(privacy, text="Free Tier ma limity i Google może używać promptów do ulepszania usług. Nie wysyłaj haseł ani danych poufnych. Nie włączaj płatności w projekcie Google — JARVIS nigdy nie aktywuje billing, ale nie może zagwarantować, że Google przyzna Free Tier Twojemu kontu.",
                  bg=PANEL, fg=YELLOW, font=(FONT, 8), wraplength=250, justify="left").pack(anchor="w", padx=14, pady=(0, 8))
-        tk.Checkbutton(privacy, text="Rozumiem zasady darmowego API i zgadzam się na wysyłanie wiadomości tekstowych do Gemini.",
+        tk.Checkbutton(privacy, text="Rozumiem ograniczenia Free Tier, zasady prywatności i zgadzam się na wysyłanie moich wiadomości tekstowych do Gemini.",
                        variable=self.free_tier_ack, command=self._consent_changed, bg=PANEL, fg=TEXT, selectcolor=PANEL2,
                        activebackground=PANEL, activeforeground=TEXT, wraplength=255, justify="left", font=(FONT, 8)).pack(anchor="w", padx=10, pady=(0, 10))
 
