@@ -268,7 +268,7 @@ class GeminiClient:
         body = {
             "systemInstruction": {"parts": [{"text": "Odpowiedz dokładnie: JARVIS ONLINE."}]},
             "contents": [{"role": "user", "parts": [{"text": "Test połączenia."}]}],
-            "generationConfig": {"temperature": 0, "maxOutputTokens": 24},
+            "generationConfig": {"maxOutputTokens": 24, "thinkingConfig": {"thinkingLevel": "LOW"}},
         }
         data = self._post(body)
         try:
@@ -306,7 +306,7 @@ class GeminiClient:
                 "contents": contents,
                 "tools": tools,
                 "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-                "generationConfig": {"temperature": 0.55, "topP": 0.9, "maxOutputTokens": 1800},
+                "generationConfig": {"maxOutputTokens": 2048, "thinkingConfig": {"thinkingLevel": "MEDIUM"}},
             }
             response = self._post(body)
             candidates = response.get("candidates") or []
