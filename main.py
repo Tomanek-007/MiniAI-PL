@@ -1074,7 +1074,7 @@ def self_test():
 
     fake_responses = [
         {"candidates": [{"content": {"role": "model", "parts": [
-            {"functionCall": {"name": "web_search", "args": {"query": "test jarvis"}}}
+            {"functionCall": {"name": "web_search", "id": "test-search-1", "args": {"query": "test jarvis"}}}
         ]}}]},
         {"candidates": [{"content": {"role": "model", "parts": [
             {"text": "Znalazłem wynik testowy."}
@@ -1084,6 +1084,7 @@ def self_test():
     client._post = lambda _body: fake_responses.pop(0)
     answer = client.chat("Wyszukaj test jarvis", FakeTools())
     assert answer == "Znalazłem wynik testowy."
+    assert sent_bodies[1]["contents"][-1]["parts"][0]["functionResponse"]["id"] == "test-search-1"
     assert not fake_responses
 
     class FakeScreenTools:
@@ -1096,7 +1097,7 @@ def self_test():
 
     screenshot_responses = [
         {"candidates": [{"content": {"role": "model", "parts": [
-            {"functionCall": {"name": "capture_screen", "args": {"purpose": "test ekranu"}}}
+            {"functionCall": {"name": "capture_screen", "id": "screen-test-1", "args": {"purpose": "test ekranu"}}}
         ]}}]},
         {"candidates": [{"content": {"role": "model", "parts": [
             {"text": "Widzę testowy ekran."}
@@ -1114,6 +1115,7 @@ def self_test():
     assert sent_contents[-1]["role"] == "user"
     assert any("inlineData" in part for part in sent_contents[-1]["parts"])
     assert any("functionResponse" in part for part in sent_contents[-2]["parts"])
+    assert sent_contents[-2]["parts"][0]["functionResponse"]["id"] == "screen-test-1"
     assert not screenshot_responses
     print("JARVIS_SELF_TEST_OK")
 
