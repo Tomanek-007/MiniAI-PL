@@ -72,12 +72,15 @@ jobs:
           python main.py --voice-test
           if (!(Test-Path JARVIS_VOICE_TEST.wav)) { throw "Piper voice test did not create WAV." }
           if ((Get-Item JARVIS_VOICE_TEST.wav).Length -lt 1000) { throw "Piper WAV is too small." }
-          Remove-Item JARVIS_VOICE_TEST.wav -Force
+          if (!(Test-Path JARVIS_VOICE_TEST_OK.txt)) { throw "Piper synthesis marker missing." }
+          Remove-Item JARVIS_VOICE_TEST.wav,JARVIS_VOICE_TEST_OK.txt -Force
 
       - name: Test local Jarvis wake-word model
         shell: pwsh
         run: |
           python main.py --wake-test
+          if (!(Test-Path JARVIS_WAKE_TEST_OK.txt)) { throw "Vosk wake model test marker missing." }
+          Remove-Item JARVIS_WAKE_TEST_OK.txt -Force
 
       - name: Build portable Windows EXE
         shell: pwsh
@@ -115,14 +118,19 @@ jobs:
         run: |
           $p = Start-Process -FilePath "dist/JARVIS/JARVIS.exe" -ArgumentList "--smoke" -PassThru -Wait -WindowStyle Hidden
           if ($p.ExitCode -ne 0) { throw "JARVIS smoke test failed with exit code $($p.ExitCode)." }
+          if (!(Test-Path "dist/JARVIS/JARVIS_SMOKE_OK.txt")) { throw "JARVIS smoke marker missing." }
+          Remove-Item "dist/JARVIS/JARVIS_SMOKE_OK.txt" -Force
 
           $p = Start-Process -FilePath "dist/JARVIS/JARVIS.exe" -ArgumentList "--voice-test" -PassThru -Wait -WindowStyle Hidden
           if ($p.ExitCode -ne 0) { throw "JARVIS Piper test failed with exit code $($p.ExitCode)." }
           if (!(Test-Path "dist/JARVIS/JARVIS_VOICE_TEST.wav")) { throw "Bundled EXE did not generate Piper WAV." }
-          Remove-Item "dist/JARVIS/JARVIS_VOICE_TEST.wav" -Force
+          if (!(Test-Path "dist/JARVIS/JARVIS_VOICE_TEST_OK.txt")) { throw "Bundled EXE Piper marker missing." }
+          Remove-Item "dist/JARVIS/JARVIS_VOICE_TEST.wav","dist/JARVIS/JARVIS_VOICE_TEST_OK.txt" -Force
 
           $p = Start-Process -FilePath "dist/JARVIS/JARVIS.exe" -ArgumentList "--wake-test" -PassThru -Wait -WindowStyle Hidden
           if ($p.ExitCode -ne 0) { throw "JARVIS wake model test failed with exit code $($p.ExitCode)." }
+          if (!(Test-Path "dist/JARVIS/JARVIS_WAKE_TEST_OK.txt")) { throw "Bundled EXE Vosk marker missing." }
+          Remove-Item "dist/JARVIS/JARVIS_WAKE_TEST_OK.txt" -Force
 
       - name: Package portable JARVIS
         shell: pwsh
