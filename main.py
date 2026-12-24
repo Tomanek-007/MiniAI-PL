@@ -26,7 +26,7 @@ PIPER_VOICE = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx"
 PIPER_CONFIG = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx.json"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JARVIS"
 CONFIG_PATH = DATA_DIR / "settings.json"
-HISTORY_PATH = DATA_DIR / "history.json"
+HISTORY_PATH = DATA_DIR / "history.dpapi"
 
 BG = "#071421"
 PANEL = "#0C1E30"
@@ -318,10 +318,15 @@ class JarvisApp:
         self._closing = False
         self._ram_restart_pending = False
         self._chat_history: list[dict[str, str]] = []
+        self._history_loaded = False
 
         self._style()
         self._build_ui()
         self._load_chat_history()
+        if self._chat_history:
+            self.add_message("JARVIS", "Witaj ponownie. Jestem gotowy do pracy.")
+        else:
+            self.add_message("JARVIS", "System gotowy. Dodaj bezpłatny klucz Gemini w panelu po prawej, zaakceptuj zasady Free Tier, a potem powiedz „Jarvis”. Mikrofon działa lokalnie i nie wysyła nagrań do chmury.")
         self._configure_api()
         self._setup_autostart()
         self._start_wake_listener()
@@ -489,8 +494,6 @@ class JarvisApp:
                      "Przenieś plik… (z potwierdzeniem)", "Zrób zrzut ekranu i wyjaśnij…"]:
             tk.Label(help_card, text="›  " + item, bg=PANEL, fg=MUTED, font=(FONT, 8), wraplength=255, justify="left").pack(anchor="w", padx=14, pady=2)
 
-        self.add_message("JARVIS", "System gotowy do konfiguracji. Dodaj bezpłatny klucz Gemini, zaakceptuj zasady darmowego poziomu, a następnie powiedz „Jarvis”. Mikrofon działa lokalnie; dźwięk nie jest wysyłany do API.")
-
     def _status_label(self, parent, label, variable):
         row = tk.Frame(parent, bg=PANEL)
         row.pack(fill="x", padx=14, pady=4)
@@ -538,7 +541,7 @@ class JarvisApp:
             self.chat_text.insert("end", message.strip() + "\n\n", "body")
             self.chat_text.configure(state="disabled")
             self.chat_text.see("end")
-            if speaker.upper() in ("TY", "JARVIS"):
+            if self._history_loaded and speaker.upper() in ("TY", "JARVIS"):
                 self._chat_history.append({"role": "user" if speaker.upper() == "TY" else "jarvis", "text": message.strip()[:5000]})
                 self._chat_history = self._chat_history[-30:]
                 self._save_chat_history()
@@ -549,11 +552,17 @@ class JarvisApp:
 
     def _save_chat_history(self):
         try:
+            import win32crypt
             DATA_DIR.mkdir(parents=True, exist_ok=True)
+            plain = json.dumps(self._chat_history[-30:], ensure_ascii=False).encode("utf-8")
+            encrypted = win32crypt.CryptProtectData(
+                plain, "JARVIS local conversation history", None, None, None, 0
+            )
             temp = HISTORY_PATH.with_suffix(".tmp")
-            temp.write_text(json.dumps(self._chat_history[-30:], ensure_ascii=False, indent=2), encoding="utf-8")
+            temp.write_bytes(encrypted)
             temp.replace(HISTORY_PATH)
-        except OSError:
+        except Exception:
+            # Never write conversation history as plaintext if Windows encryption is unavailable.
             pass
 
     def _set_status(self, text: str, api: str | None = None, mic: str | None = None):
@@ -904,14 +913,20 @@ class JarvisApp:
 
     def _load_chat_history(self):
         try:
+            import win32crypt
             DATA_DIR.mkdir(parents=True, exist_ok=True)
-            data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+            encrypted = HISTORY_PATH.read_bytes()
+            _description, plain = win32crypt.CryptUnprotectData(encrypted, None, None, None, 0)
+            data = json.loads(plain.decode("utf-8"))
             for entry in data[-14:]:
                 if isinstance(entry, dict) and entry.get("role") in ("user", "jarvis") and isinstance(entry.get("text"), str):
                     self._chat_history.append(entry)
                     self._insert_history_message("TY" if entry["role"] == "user" else "JARVIS", entry["text"])
-        except (OSError, json.JSONDecodeError):
-            pass
+        except Exception:
+            # History is encrypted with Windows DPAPI. Never fall back to plaintext.
+            self._chat_history = []
+        finally:
+            self._history_loaded = True
 
     def _insert_history_message(self, speaker: str, message: str):
         self.chat_text.configure(state="normal")
