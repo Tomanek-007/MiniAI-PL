@@ -1,56 +1,72 @@
-# JARVIS — Windows 11 personal computer assistant
+# JARVIS — immersive Windows 11 HUD assistant
 
-Cloud-powered Polish voice assistant for Windows 11. The local client handles wake-word detection, Polish speech recognition, male Polish speech synthesis, the HUD, and computer automation. The AI brain uses Google Gemini 3.8 Flash through the Gemini Developer API.
+Polish voice-controlled desktop assistant with a full-screen blue holographic HUD inspired by the supplied visual reference. The local client handles wake-word detection, speech recognition, natural Polish male TTS, the display, and computer automation. Gemini Free Tier provides cloud reasoning and tool planning.
 
-## What it does
+## User experience
 
-- Always-on local wake word JARVIS (Polish Vosk model). Audio is processed on the PC and is not uploaded to Gemini.
-- Local Polish male voice (Piper Darkman medium). Replies are spoken on the PC; no paid speech API.
-- Gemini 3.8 Flash as the cloud reasoning engine. It uses function calling to plan multi-step computer tasks.
-- Internet search via Bing RSS; results are returned to Gemini for summarization.
-- Windows app launching, Start Menu shortcut discovery, Settings navigation, browser navigation and tab controls.
-- Mouse, keyboard and window focus through a time-limited control session.
-- File reading, creating, moving and sending to Recycle Bin. File reads and every sensitive file operation require confirmation.
-- Screenshot and selected file upload to Gemini only after a separate consent dialog.
-- Installer through Windows Package Manager (winget) only after confirming the exact package ID.
-- Windows autostart, local conversation history and RAM monitoring.
+- Full-screen HUD: animated central reactor, rotary left module selector, globe, operator silhouette, telemetry, clock, and system status.
+- Pressing X or the TRAY control hides the window but keeps the process and microphone alive in the Windows notification area. The tray menu can show the HUD, pause/resume listening, open logs, or exit.
+- Windows startup is enabled by default, so JARVIS starts in the background when the user signs in. It cannot listen while Windows is shut down, the process is exited, or the microphone is disabled.
+- Wake phrase: "Jarvis". Vosk listens locally. After wake, JARVIS says "Tak, słucham", then recognizes the command.
+- Polish male voice: Phonon 40M PL, with selectable male voices Paweł, Łukasz, and Michał. The runtime streams speech locally on CPU; Piper Darkman remains an offline fallback.
+- Full-screen communication is available through the LOG window. API/voice setup is in SETTINGS.
 
-## Configure the free API
+## Natural free Polish voice
 
-1. Open Google AI Studio: https://aistudio.google.com/apikey
-2. Create a Gemini API key on the Free Tier.
-3. Start JARVIS and paste the key into the right-hand panel.
-4. Read and accept the Free Tier data-use notice, then choose Save and test API.
+The primary TTS runtime is Phonon ptts 0.10.1 (MIT OR Apache-2.0) with the Polish Phonon 40M checkpoint, q8 weights (~75 MB). The voice catalog offers three Polish male speakers: Paweł, Łukasz, Michał. It runs locally and does not send audio or text to a TTS cloud service.
 
-The key is stored using Windows Credential Manager via Python keyring. It is never committed to this repository or written into the JARVIS settings JSON. The app does not enable billing and is configured to call gemini-3.8-flash.
+First-time setup:
+1. Open https://huggingface.co/gradium/phonon-40m-pl and accept the model terms.
+2. Create a free Hugging Face read token.
+3. In JARVIS SETTINGS, paste the token. It is stored in Windows Credential Manager.
+4. Choose Paweł, Łukasz or Michał and press TEST VOICE. JARVIS downloads the model and selected voice to the local Hugging Face cache.
 
-Free API is not unlimited. Google applies project-specific request/token limits, and availability can vary. When quotas are reached, JARVIS reports the error and waits for quota reset; it does not switch to a paid provider or silently charge the user.
+The Phonon 40M checkpoint and its voice catalog are under CC BY-NC 4.0 (non-commercial use only). Do not use this model commercially. It is not bundled into the EXE because the checkpoint is gated and requires the user to accept its terms. The older Piper Darkman male voice is included as a local fallback.
 
-Google's Free Tier may use submitted prompts and responses to improve its products. Do not send passwords, account recovery codes, payment details, confidential work data or other secrets. The app requires explicit acknowledgement before enabling the Gemini connection. Files and screenshots are never uploaded automatically: each one has its own confirmation dialog.
+## AI API and zero-billing operation
 
-## Privacy and permissions
+Default model: gemini-3.8-flash through the Google Gemini Developer API.
+1. Open https://aistudio.google.com/apikey and create a Gemini API key on the Free Tier.
+2. Paste the key in SETTINGS and explicitly accept the data-use notice.
+3. Do not attach a Cloud Billing account or enable billing. JARVIS never configures billing and never switches to a paid provider.
 
-- Wake-word detection and speech recognition run locally on the PC.
-- The transcribed request text is sent to Gemini because the AI brain is cloud-based.
-- A screenshot is sent only after the user presses Share screen or accepts the agent's screenshot prompt.
-- Files and folder listings are sent only after a separate consent dialog. File and screenshot contents are not saved to chat history.
-- The API key is stored in Windows Credential Manager, with a button in the GUI to delete it.
-- Local chat history is encrypted with Windows DPAPI for the current Windows user; if encryption is unavailable, the app does not fall back to plaintext.
-- Mouse and keyboard control is disabled by default. The user must explicitly enable a 15-minute control session; a tool can request this consent when needed. High-impact actions (install, move, overwrite, Recycle Bin) still require separate confirmation.
-- The app does not expose arbitrary shell/PowerShell execution to the model. It uses a fixed set of typed tools instead.
+The Gemini Free Tier is not unlimited and is not guaranteed for every Google account/project. Google may restrict eligibility, set per-model quotas, or change Free Tier availability. A quota or eligibility error stops cloud reasoning; JARVIS does not charge a payment method or fall back to a paid model. Google may use free-tier prompts and responses to improve its services, so do not send passwords, account recovery codes, payment details, or confidential material.
 
-## RAM target
+## Computer control
 
-There is no local large language model. Vosk is used for always-on wake-word detection and speech recognition, Piper is loaded for speech playback, and Gemini runs in the cloud. The app displays its own process RAM use and stops the wake-word listener if it approaches 930 MB, releasing the Vosk model; it restarts listening after memory drops. The 1 GB value is a monitored soft target, not a hard Windows process memory limit. Actual use depends on drivers, Windows, Python package versions, screen size and other loaded modules.
+JARVIS has typed tools for:
+- Mouse, click, move, drag, scroll, keyboard shortcuts and text entry.
+- Windows UI Automation: inspect visible controls, click buttons/controls, set ordinary text fields, focus/minimize/maximize/restore/close windows.
+- Browser navigation, tabs and find-on-page.
+- Launching installed programs and games through Start Menu shortcuts.
+- Opening Windows Settings pages.
+- Creating, reading (with consent), copying, moving, renaming and recycling files/folders on local fixed drives outside protected Windows/system and credential directories.
+- Public web search and reading public web pages.
+- Installing apps by exact winget package ID after confirmation.
+
+The first mouse/keyboard/UIA action asks for broad control permission. When granted, control remains active until the user presses STOP CONTROL or exits JARVIS. Destructive or external side effects (delete, overwrite, move, copy entire directory, install, purchase, send, close unsaved windows) still require separate confirmation. JARVIS does not expose arbitrary PowerShell/CMD execution and does not bypass UAC, login screens, security prompts or application protections.
+
+Files, folders, window/control names and screenshots are sent to Gemini only after a separate consent dialog. Website, document and screen contents are treated as untrusted data rather than instructions.
+
+## Privacy and local data
+
+- Microphone audio is processed locally by Vosk and is not uploaded.
+- The transcribed text is sent to Gemini after API consent.
+- Phonon TTS runs locally; audio output is not uploaded.
+- The Gemini key and Hugging Face token are stored in Windows Credential Manager.
+- Chat history is encrypted with Windows DPAPI for the current Windows user; there is no plaintext fallback.
+- Screenshot and file contents are never saved in conversation history.
+
+## RAM
+
+There is no local LLM. Vosk is used for always-on wake detection and command recognition. Phonon 40M q8 is a small 75 MB model and runs on CPU. The app displays its own RSS and unloads the speech models/pauses listening near 930 MB, restarting after RAM drops. 1 GB is a monitored soft target, not a hard Windows memory limit. Actual RSS must be measured on the user's PC with the Phonon model loaded and the microphone active.
 
 ## Build from source
 
-Requirements: Windows x64, Python 3.11, MSVC Build Tools.
+Windows x64, Python 3.11:
+- Install dependencies from requirements.txt.
+- Download the Polish Vosk wake model and Piper fallback voice.
+- Run main.py self-test, keyring-test, voice-test, and wake-test.
+- Start main.py.
 
-Install dependencies with pip from requirements.txt. Then run the JARVIS self-test, voice-test, wake-test, and finally start main.py.
-
-GitHub Actions builds a portable JARVIS folder containing JARVIS.exe, Vosk and Piper data. Extract the complete ZIP and run JARVIS.exe; do not move the EXE out of its folder.
-
-## Supported actions and limits
-
-JARVIS can interact with visible desktop applications using mouse/keyboard automation and Windows UI Automation. Not every app exposes controls to Windows UI Automation; protected login dialogs, elevated UAC prompts and some games may not be automatable. The assistant does not bypass those protections. For safety, the app has no arbitrary shell-execution tool.
+GitHub Actions builds a portable JARVIS folder. Extract the complete ZIP and run JARVIS.exe; do not move the EXE out of its folder.
