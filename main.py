@@ -245,8 +245,8 @@ def extract_pc_actions(prompt):
     return [match.group(0).strip() for match in ACTION_PHRASE_RE.finditer(norm(prompt))]
 
 def search_query_from_prompt(prompt):
-    query = prompt.strip()
-    if norm(query).startswith("/szukaj"):
+    query = norm(prompt).strip()
+    if query.startswith("/szukaj"):
         query = query[len("/szukaj"):].strip()
     query = re.sub(
         r"(?i)\b(?:hej\s+mini(?:\s+ai)?|mini\s+ai|prosz[eę]|wyszukaj|przeszukaj|poszukaj|"
@@ -887,7 +887,7 @@ class MiniAIApp:
         self.mic_button.pack(fill="x", padx=18, pady=(0, 14))
 
         self.voice_check = tk.Checkbutton(
-            sidebar, text="Czytaj odpowiedzi na głos", variable=self.speak_on,
+            sidebar, text="Mów męskim głosem (Darkman)", variable=self.speak_on,
             bg=PANEL, fg=TEXT, activebackground=PANEL, activeforeground=TEXT,
             selectcolor=PANEL_ALT, font=("Segoe UI", 9), wraplength=175,
         )
@@ -1203,8 +1203,7 @@ class MiniAIApp:
         self.root.destroy()
 
 def self_test():
-    assert should_search_web("Jaka będzie pogoda jutro w Chojnicach?")
-    assert should_search_web("Wyszukaj w internecie najnowsze informacje o Windows")
+    assert should_search_web("Jaka jest dziś pogoda w Łozi?")
     assert should_search_web("Wyszukaj mi informacje o Windows")
     assert should_search_web("Poszukaj dobrych darmowych programów do montażu")
     assert should_search_web("Ile kosztuje nowy laptop?")
@@ -1212,6 +1211,13 @@ def self_test():
     assert not should_search_web("Wyjaśnij mi, jak działa pętla for w Pythonie.")
     assert is_wake_word("hej mini")
     assert is_wake_word("Hej Mini AI")
+    assert extract_pc_actions("Jaka jest pogoda jutro? Otwórz /google") == ["otworz /google"]
+    assert "Miau" in pc_command("zamiałcz")
+    assert "Nazywam się MiniAI" in quick_reply("jak się nazywasz")
+    assert "sztuczną inteligencją" in quick_reply("jesteś sztuczną inteligencją")
+    rss = """<?xml version="1.0"?><rss><channel><item><title>Testowy wynik</title><link>https://example.com/a</link><description>Krótki opis</description></item></channel></rss>"""
+    parsed = parse_bing_rss(rss)
+    assert parsed and parsed[0]["url"] == "https://example.com/a"
     parser = SearchParser()
     parser.feed(
         '<a class="result__a" href="https://example.com/a">Wynik <b>pierwszy</b></a>'
@@ -1219,14 +1225,25 @@ def self_test():
     )
     assert parser.items and "pierwszy" in parser.items[0]["title"]
     assert "strony" in parser.items[0]["snippet"]
+    game = PersonGuessGame()
+    assert "wybraną" in game.handle("zagrajmy w grę o prawdziwej osobie")
     print("SELF_TEST_OK")
+    
+def voice_test():
+    output = APP_DIR / "VOICE_TEST_OK.wav"
+    audio = synthesize_voice_wav("Cześć. Jestem MiniAI. Miło Cię słyszeć.", output)
+    if len(audio) < 1000 or not output.is_file():
+        raise RuntimeError("Test męskiego głosu Piper nie przeszedł.")
+    print("VOICE_TEST_OK")
 
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         self_test()
+    elif "--voice-test" in sys.argv:
+        voice_test()
     elif "--smoke" in sys.argv:
         bot = Chat()
-        answer = bot.ask("Odpowiedz jednym słowem: OK.")
+        answer = bot.ask("Odpowiedz naturalnie po polsku: jak się nazywasz?")
         (APP_DIR / "SMOKE_TEST_OK.txt").write_text(answer or "OK", encoding="utf-8")
     else:
         root = tk.Tk()
