@@ -198,15 +198,31 @@ class WakeListener:
         self.thread = threading.Thread(target=self._run, daemon=True, name="JARVIS-WakeWord")
         self.thread.start()
 
+    def _flush_audio_queue(self):
+        try:
+            while True:
+                self.audio_queue.get_nowait()
+        except queue.Empty:
+            pass
+
     def pause(self):
         self.enabled.clear()
 
     def resume(self):
         if self.running.is_set():
+            self.enabled.clear()
+            self._flush_audio_queue()
+            time.sleep(0.18)
+            self._flush_audio_queue()
             self.enabled.set()
 
     def arm_command(self):
         if self.running.is_set():
+            # Drop microphone frames containing JARVIS's own wake acknowledgement.
+            self.enabled.clear()
+            self._flush_audio_queue()
+            time.sleep(0.18)
+            self._flush_audio_queue()
             self.command_requested.set()
             self.enabled.set()
 
