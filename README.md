@@ -25,3 +25,14 @@ Pierwsze zbudowanie pobiera model AI. Po rozpakowaniu gotowego programu model zn
 ## Wymagania
 
 Windows 10/11 64-bit. Zalecane co najmniej 4 GB RAM; 8 GB zapewni większy komfort. Model zajmuje kilkaset MB na dysku.
+
+
+## Tryb offline i wyszukiwanie internetu
+
+- Zwykły czat działa lokalnie na dołączonym modelu GGUF. Nie wymaga internetu ani API.
+- Program nie wykonuje zapytań sieciowych podczas zwykłej rozmowy.
+- Gdy internet jest dostępny, wpisz komendę `/szukaj twoja fraza`. MiniAI pobierze krótkie wyniki DuckDuckGo i poprosi lokalny model o ich streszczenie wraz z adresami źródeł.
+- Wyszukiwanie wymaga internetu. Gdy go nie ma, lokalny czat nadal działa; sama funkcja wyszukiwania zwróci błąd połączenia.
+- Wyniki wyszukiwarki są krótkimi fragmentami, nie pełnym sprawdzeniem wiarygodności stron.
+
+Przykład: `/szukaj najnowsza wersja Pythona`
