@@ -482,40 +482,71 @@ class PersonGuessGame:
             return "Zadaj pytanie, na które mogę odpowiedzieć TAK albo NIE — na przykład o płeć, kraj, zawód albo to, czy ta osoba żyje."
         self.questions += 1
         return ("Tak." if answer else "Nie.") + f" To Twoje pytanie nr {self.questions}. Pytaj dalej!"
-def speak(text):
-    if os.name != "nt" or not text.strip():
-        raise RuntimeError("Syntezator mowy jest dostępny tylko w Windows.")
-    spoken = re.sub(r"https?://\S+", "adres internetowy", text)
-    spoken = re.sub(r"[*_#\x60]", "", spoken)
-    spoken = spoken[:1500]
-    script = r"""
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Speech
-$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$s.Volume = 100
-$s.Rate = 0
-$voices = @($s.GetInstalledVoices() | Where-Object { $_.Enabled })
-$polish = $voices | Where-Object { $_.VoiceInfo.Culture.Name -like 'pl-*' } | Select-Object -First 1
-if ($polish) { $s.SelectVoice($polish.VoiceInfo.Name) }
-$t = [Console]::In.ReadToEnd()
-if ([string]::IsNullOrWhiteSpace($t)) { throw 'Brak tekstu do odczytania.' }
-$s.Speak($t)
-$s.Dispose()
-"""
-    result = subprocess.run(
-        ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-        input=spoken,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        timeout=75,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        check=False,
+def load_piper_voice():
+    global _PIPER_INSTANCE
+    if _PIPER_INSTANCE is not None:
+        return _PIPER_INSTANCE
+    with _PIPER_LOCK:
+        if _PIPER_INSTANCE is not None:
+            return _PIPER_INSTANCE
+        if not PIPER_VOICE.is_file() or not PIPER_CONFIG.is_file():
+            raise FileNotFoundError("Brakuje polskiego męskiego głosu Piper Darkman w paczce programu.")
+        try:
+            from piper_tts import PiperVoice
+        except ImportError as exc:
+            raise RuntimeError("Brakuje silnika głosu Piper. Zainstaluj ponownie pełną paczkę MiniAI.") from exc
+        _PIPER_INSTANCE = PiperVoice.load(str(PIPER_VOICE))
+        return _PIPER_INSTANCE
+
+def clean_spoken_text(text):
+    text = re.sub(r"https?://\S+", "adres internetowy", text)
+    text = re.sub(r"[*_#\x60]", "", text)
+    text = re.sub(r"(?m)^\s*[-•]\s*", "", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()[:1600]
+
+def synthesize_voice_wav(text, output_path=None):
+    """Synthesize Polish male voice locally. Used by CI smoke tests and speech playback."""
+    import io
+    import wave
+    from piper_tts import SynthesisConfig
+    voice = load_piper_voice()
+    buffer = io.BytesIO()
+    config = SynthesisConfig(
+        length_scale=0.96,
+        noise_scale=0.58,
+        noise_w_scale=0.72,
+        volume=1.0,
+        sentence_silence=0.22,
     )
-    if result.returncode != 0:
-        details = (result.stderr or result.stdout or "Nieznany błąd syntezatora").strip()
-        raise RuntimeError(details[-500:])
+    voice.synthesize_wav(clean_spoken_text(text), buffer, syn_config=config)
+    audio = buffer.getvalue()
+    if len(audio) < 1000 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+        raise RuntimeError("Silnik Piper nie wygenerował prawidłowego pliku WAV.")
+    if output_path:
+        Path(output_path).write_bytes(audio)
+    return audio
+
+def speak(text):
+    if not text.strip():
+        return
+    try:
+        import numpy as np
+        import sounddevice as sd
+        audio = synthesize_voice_wav(text)
+        with wave.open(io.BytesIO(audio), "rb") as wav:
+            sample_rate = wav.getframerate()
+            channels = wav.getnchannels()
+            sample_width = wav.getsampwidth()
+            frames = wav.readframes(wav.getnframes())
+        if sample_width != 2:
+            raise RuntimeError("Nieobsługiwany format próbek głosu.")
+        samples = np.frombuffer(frames, dtype="<i2")
+        if channels > 1:
+            samples = samples.reshape(-1, channels)
+        sd.play(samples, sample_rate, blocking=True)
+    except Exception as exc:
+        raise RuntimeError("Nie udało się odtworzyć męskiego głosu Piper: " + str(exc)) from exc
 
 def is_wake_word(text):
     value = norm(text)
