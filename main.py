@@ -794,6 +794,7 @@ class MiniAIApp:
         self.root.configure(bg=BG)
         self.chat = None
         self.listener = None
+        self.person_game = PersonGuessGame()
         self.busy = False
         self.speak_on = tk.BooleanVar(value=True)
         self.mic_on = True
@@ -1109,33 +1110,70 @@ class MiniAIApp:
             self.add_message("Ty", prompt)
         self.busy = True
         self.send_button.configure(state="disabled")
-        self.set_status("PRACUJĘ…", "Przetwarzam wiadomość lokalnie.")
+        self.set_status("MYŚLĘ…", "Przygotowuję odpowiedź.")
         speech_enabled = bool(self.speak_on.get())
 
         def work():
             answer = ""
-            can_speak = True
             speech_error = None
             try:
-                action = pc_command(prompt)
-                if action is not None:
-                    answer = action
-                elif should_search_web(prompt):
-                    query = search_query_from_prompt(prompt)
-                    results = search_web(query)
-                    answer = self.chat.ask(prompt, results)
-                    sources = "\n".join(
-                        str(index + 1) + ". " + item["title"] + "\n   " + item["url"]
-                        for index, item in enumerate(results[:5])
-                    )
-                    answer += "\n\nŹródła wyszukiwania:\n" + sources
+                # Gry i krótkie, jednoznaczne odpowiedzi nie muszą obciążać modelu.
+                game_answer = self.person_game.handle(prompt)
+                quick = quick_reply(prompt) if game_answer is None else None
+                if game_answer is not None:
+                    answer = game_answer
+                elif quick is not None:
+                    answer = quick
                 else:
-                    answer = self.chat.ask(prompt)
-            except Exception as exc:
-                answer = "Nie udało mi się wykonać tej czynności: " + str(exc)
-                can_speak = True
+                    actions = extract_pc_actions(prompt)
+                    if not actions:
+                        direct_action = pc_command(prompt)
+                        if direct_action is not None:
+                            actions = [prompt]
+                    action_results = []
+                    for action in actions:
+                        result = pc_command(action)
+                        if result:
+                            action_results.append(result)
 
-            if can_speak and speech_enabled:
+                    needs_search = should_search_web(prompt)
+                    if needs_search:
+                        query = search_query_from_prompt(prompt)
+                        if not query:
+                            query = prompt.strip()
+                        self.root.after(0, lambda: self.set_status("SZUKAM W INTERNECIE…", "Pobieram wyniki z kilku wyszukiwarek."))
+                        try:
+                            results = search_web(query)
+                            self.root.after(0, lambda: self.set_status("ANALIZUJĘ WYNIKI…", "Czytam znalezione źródła."))
+                            answer = self.chat.ask(prompt, results)
+                            sources = "\n".join(
+                                str(index + 1) + ". " + item["title"] + "\n   " + item["url"]
+                                for index, item in enumerate(results[:5])
+                            )
+                            answer += "\n\nŹródła:\n" + sources
+                        except Exception as search_error:
+                            fallback = "https://www.google.com/search?" + urllib.parse.urlencode({"q": query})
+                            try:
+                                webbrowser.open(fallback)
+                                answer = (
+                                    "Wyszukiwarki zablokowały automatyczny odczyt wyników, więc otworzyłem "
+                                    "Google z Twoim pytaniem. Nie będę wymyślać wyników. "
+                                    "Możesz otworzyć znalezione strony w przeglądarce.\n\nSzczegóły: "
+                                    + str(search_error)
+                                )
+                            except Exception:
+                                answer = "Nie udało się połączyć z wyszukiwarką: " + str(search_error)
+                        if action_results:
+                            answer += "\n\nDodatkowo: " + " ".join(action_results)
+                    elif action_results:
+                        answer = " ".join(action_results)
+                    else:
+                        answer = self.chat.ask(prompt)
+
+            except Exception as exc:
+                answer = "Wystąpił błąd: " + str(exc)
+
+            if speech_enabled:
                 try:
                     speak(answer)
                 except Exception as exc:
