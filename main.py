@@ -62,24 +62,42 @@ def save_settings(settings: dict) -> None:
     temp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(CONFIG_PATH)
 
+def _windows_credential_store():
+    if os.name != "nt":
+        raise RuntimeError("Klucz JARVIS jest przechowywany w Windows Credential Manager.")
+    import keyring
+    from keyring.backends.Windows import WinVaultKeyring
+    backend = keyring.get_keyring()
+    if not isinstance(backend, WinVaultKeyring):
+        backend = WinVaultKeyring()
+        keyring.set_keyring(backend)
+    return keyring
+
 def get_api_key() -> str:
     env_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if env_key:
         return env_key
     try:
-        import keyring
+        keyring = _windows_credential_store()
         return keyring.get_password("JARVIS-Windows", "gemini_api_key") or ""
     except Exception:
         return ""
 
 def store_api_key(api_key: str) -> None:
-    import keyring
     if not api_key.strip():
         raise ValueError("Klucz API jest pusty.")
+    keyring = _windows_credential_store()
     keyring.set_password("JARVIS-Windows", "gemini_api_key", api_key.strip())
     check = keyring.get_password("JARVIS-Windows", "gemini_api_key")
     if check != api_key.strip():
-        raise RuntimeError("System Windows nie potwierdził bezpiecznego zapisu klucza.")
+        raise RuntimeError("Windows Credential Manager nie potwierdził bezpiecznego zapisu klucza.")
+
+def delete_api_key() -> None:
+    keyring = _windows_credential_store()
+    try:
+        keyring.delete_password("JARVIS-Windows", "gemini_api_key")
+    except keyring.errors.PasswordDeleteError:
+        pass
 
 def set_windows_autostart(enabled: bool) -> None:
     if os.name != "nt":
