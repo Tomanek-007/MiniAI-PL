@@ -1,15 +1,19 @@
 # JARVIS — third-party notices
 
 - JARVIS application code: GPL-3.0-or-later (see LICENSE).
-- Google Gemini Developer API: cloud service, not bundled. Default model: gemini-3.8-flash. API keys are supplied by the end user and stored locally in Windows Credential Manager. Gemini Free Tier quotas and data-use terms apply.
+- Google Gemini Developer API: cloud service, not bundled. Default model: gemini-3.8-flash. User-supplied key is stored in Windows Credential Manager. Free Tier quotas and data-use terms apply.
 - Vosk API and vosk-model-small-pl-0.22: Apache License 2.0. https://github.com/alphacep/vosk-api and https://alphacephei.com/vosk/models
-- Piper TTS engine: GPL-3.0-or-later. https://github.com/OHF-Voice/piper1-gpl
-- Piper Polish Darkman medium voice: voice repository declares MIT; model card notes Polish (pl_PL), one speaker and CC0 training dataset. https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/darkman/medium
+- Phonon Python/Rust runtime (ptts): MIT OR Apache-2.0. https://github.com/gradium-ai/xn-ptts
+- Phonon Polish 40M checkpoint (gradium/phonon-40m-pl): CC BY-NC 4.0; weights are downloaded by the user after accepting Hugging Face terms. https://huggingface.co/gradium/phonon-40m-pl
+- Phonon voice catalog (gradium/phonon-voices): CC BY-NC 4.0; the selected Polish male voice (Paweł, Łukasz or Michał) is downloaded after accepting the model terms. https://huggingface.co/gradium/phonon-voices
+- Piper TTS engine fallback: GPL-3.0-or-later. https://github.com/OHF-Voice/piper1-gpl
+- Piper Polish Darkman medium fallback voice: voice repository declares MIT; model card notes Polish (pl_PL), one speaker and CC0 training dataset. https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/darkman/medium
 - python-sounddevice: MIT. https://github.com/spatialaudio/python-sounddevice
 - NumPy: BSD 3-Clause. https://numpy.org/
 - ONNX Runtime: MIT. https://github.com/microsoft/onnxruntime
 - PyAutoGUI: BSD 3-Clause. https://github.com/asweigart/pyautogui
 - pywinauto: BSD 3-Clause. https://github.com/pywinauto/pywinauto
+- pystray: LGPL-3.0. https://github.com/moses-palmer/pystray
 - keyring: MIT. https://github.com/jaraco/keyring
 - psutil: BSD 3-Clause. https://github.com/giampaolo/psutil
 - Pillow: HPND License. https://python-pillow.org/
@@ -19,4 +23,4 @@
 - PyInstaller: GPL with an exception allowing distribution of applications built with PyInstaller under a different license; see https://pyinstaller.org/en/stable/license.html
 - Tkinter, ctypes, subprocess, urllib, winreg, wave and other Python standard modules: Python Software Foundation License.
 
-Audio wake-word detection and TTS run locally. Transcribed text is sent to Gemini only after API key setup and acknowledgement. Files and screen images require one-time confirmation before upload. No paid API or billing key is bundled.
+Microphone processing and Phonon TTS are local. Only transcribed chat text is sent to Gemini after API consent. File/screenshot/window structure content requires one-time confirmation before upload. Keys are not included in this repository.
