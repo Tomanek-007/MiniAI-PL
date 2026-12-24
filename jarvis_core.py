@@ -65,9 +65,9 @@ def function_declarations() -> list[dict[str, Any]]:
     ]
 
 def _html_to_text(raw: str) -> str:
-    raw = re.sub(r"(?is)<(script|style|noscript).*?>.*?</\\1>", " ", raw)
+    raw = re.sub(r"(?is)<(script|style|noscript).*?>.*?</\1>", " ", raw)
     raw = re.sub(r"(?s)<[^>]+>", " ", raw)
-    return html.unescape(re.sub(r"\\s+", " ", raw)).strip()
+    return html.unescape(re.sub(r"\s+", " ", raw)).strip()
 
 def web_search(query: str, limit: int = 6) -> list[dict[str, str]]:
     query = query.strip()[:300]
@@ -183,7 +183,7 @@ class GeminiClient:
             if item.get("mime_type") and item.get("data"):
                 user_parts.append({"inlineData": {"mimeType": item["mime_type"], "data": item["data"]}})
             elif item.get("text"):
-                user_parts.append({"text": f"\\n\\nZAŁĄCZNIK {item.get('name','plik')}:\\n{item['text']}"})
+                user_parts.append({"text": f"\n\\nZAŁĄCZNIK {item.get('name','plik')}:\\n{item['text']}"})
         base_history = list(self.history[-16:])
         contents = base_history + [{"role": "user", "parts": user_parts}]
         tools = [{"functionDeclarations": function_declarations()}]
@@ -208,7 +208,7 @@ class GeminiClient:
             calls = [part["functionCall"] for part in parts if "functionCall" in part]
 
             if not calls:
-                answer = "\\n".join(part.get("text", "") for part in parts if part.get("text")).strip()
+                answer = "\n".join(part.get("text", "") for part in parts if part.get("text")).strip()
                 if not answer:
                     answer = "Nie otrzymałem tekstowej odpowiedzi od Gemini."
                 self.history = (self.history + [
@@ -315,7 +315,7 @@ class JarvisTools:
                 try:
                     rel = str(path.relative_to(root)).casefold()
                     if len(rel) < 220:
-                        items.append((rel.replace("\\\\", " "), path))
+                        items.append((rel.replace("\\", " "), path))
                 except OSError:
                     continue
                 if len(items) >= 3000:
@@ -326,7 +326,7 @@ class JarvisTools:
     def _launch_app(self, name: str) -> str:
         import os
         import subprocess
-        key = re.sub(r"\\s+", " ", name.casefold()).strip()
+        key = re.sub(r"\s+", " ", name.casefold()).strip()
         direct = {
             "notatnik": ["notepad.exe"],
             "kalkulator": ["calc.exe"],
@@ -458,7 +458,7 @@ class JarvisTools:
             if not self._confirm("Udostępnić plik API?", f"JARVIS chce wysłać treść pliku do Google Gemini:\\n{path}\\n\\nNie wysyłaj plików z hasłami ani sekretami. Czy zezwalasz?"):
                 return {"result": "Użytkownik odmówił wysłania pliku."}
             content = path.read_text(encoding="utf-8", errors="replace")
-            return {"result": "Zawartość pliku " + path.name + ":\\n" + content[:12000]}
+            return {"result": "Zawartość pliku " + path.name + ":\n" + content[:12000]}
         if name == "create_text_file":
             path = self._safe_user_path(str(args.get("path", "")))
             content = str(args.get("content", ""))
