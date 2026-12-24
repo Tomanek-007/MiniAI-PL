@@ -1,0 +1,60 @@
+name: Buduj MiniAI PL EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: Przygotuj Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Przygotuj kompilator MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Zainstaluj narzędzia
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install cmake ninja huggingface_hub==0.27.1 pyinstaller==6.11.1
+
+      - name: Zbuduj backend CPU
+        shell: pwsh
+        env:
+          CMAKE_GENERATOR: Ninja
+          CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_OPENMP=ON -DGGML_CUDA=OFF
+          FORCE_CMAKE: "1"
+        run: |
+          python -m pip install --no-cache-dir llama-cpp-python==0.3.16
+
+      - name: Pobierz mały model GGUF
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force models | Out-Null
+          python -c "from huggingface_hub import hf_hub_download; import shutil; p=hf_hub_download(repo_id='bartowski/Qwen2.5-0.5B-Instruct-GGUF', filename='Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'); shutil.copy2(p, 'models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf')"
+
+      - name: Zbuduj aplikację EXE
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --add-data "data;data" main.py
+          New-Item -ItemType Directory -Force dist/MiniAI_PL/models | Out-Null
+          Copy-Item models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
+          Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_GOTOWY.zip -Force
+
+      - name: Udostępnij gotowy program
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniAI_PL_GOTOWY_WINDOWS
+          path: MiniAI_PL_GOTOWY.zip
+          retention-days: 14
