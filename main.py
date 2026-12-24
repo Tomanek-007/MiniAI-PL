@@ -1368,7 +1368,8 @@ def self_test():
         "mouse_move", "mouse_click", "type_text", "capture_screen",
         "read_text_file", "create_text_file", "create_directory", "open_folder",
         "copy_file", "move_file", "delete_file", "mouse_drag",
-        "install_app", "list_windows", "focus_window",
+        "install_app", "list_windows", "focus_window", "inspect_window",
+        "uia_click", "uia_set_value", "window_action",
     }
     assert required.issubset(names)
     assert API_MODEL == "gemini-3.8-flash"
@@ -1404,11 +1405,15 @@ def self_test():
             {"text": "Znalazłem wynik testowy."}
         ]}}]},
     ]
+    search_bodies = []
     client = GeminiClient("test-key")
-    client._post = lambda _body: fake_responses.pop(0)
+    def fake_search_post(body):
+        search_bodies.append(body)
+        return fake_responses.pop(0)
+    client._post = fake_search_post
     answer = client.chat("Wyszukaj test jarvis", FakeTools())
     assert answer == "Znalazłem wynik testowy."
-    assert sent_bodies[1]["contents"][-1]["parts"][0]["functionResponse"]["id"] == "test-search-1"
+    assert search_bodies[1]["contents"][-1]["parts"][0]["functionResponse"]["id"] == "test-search-1"
     assert not fake_responses
 
     class FakeScreenTools:
@@ -1457,22 +1462,55 @@ def keyring_test():
     (APP_DIR / "JARVIS_KEYRING_TEST_OK.txt").write_text("OK", encoding="utf-8")
 
 def voice_test():
-    speaker = PiperSpeaker()
     output = APP_DIR / "JARVIS_VOICE_TEST.wav"
     text = "Dzień dobry. Jestem Jarvis. W czym mogę pomóc?"
     try:
-        from piper_tts import SynthesisConfig
-        voice = speaker._load()
-        buffer = io.BytesIO()
-        with wave.open(buffer, "wb") as target:
-            voice.synthesize_wav(text, target, syn_config=SynthesisConfig())
-        data = buffer.getvalue()
+        # In CI there is no Hugging Face consent token, so verify the small offline fallback.
+        # The Phonon engine is also import-checked; users enable its gated Polish checkpoint in Settings.
+        import ptts
+        from piper_tts import PiperVoice, SynthesisConfig
+        if os.environ.get("HF_TOKEN"):
+            speaker = PhononSpeaker(lambda: "Paweł")
+            tts = speaker._load_phonon()
+            tts.save(str(output), text, voice="Paweł")
+        else:
+            voice = PiperVoice.load(str(PIPER_VOICE))
+            with wave.open(str(output), "wb") as wav:
+                voice.synthesize_wav(text, wav, syn_config=SynthesisConfig())
+        data = output.read_bytes()
         if len(data) < 1000 or data[:4] != b"RIFF":
-            raise RuntimeError("Piper nie wygenerował prawidłowego WAV.")
-        output.write_bytes(data)
+            raise RuntimeError("Syntezator nie wygenerował prawidłowego WAV.")
         (APP_DIR / "JARVIS_VOICE_TEST_OK.txt").write_text("OK", encoding="utf-8")
     finally:
-        speaker.stop()
+        try:
+            if output.exists():
+                output.unlink()
+        except OSError:
+            pass
+
+def phonon_test():
+    token = get_hf_token()
+    if not token:
+        (APP_DIR / "JARVIS_PHONON_TEST_SKIPPED.txt").write_text(
+            "Wymagany token Hugging Face i akceptacja licencji modelu.", encoding="utf-8"
+        )
+        return
+    speaker = PhononSpeaker(lambda: "Paweł")
+    output = APP_DIR / "JARVIS_PHONON_TEST.wav"
+    try:
+        import ptts
+        tts = speaker._load_phonon()
+        tts.save(str(output), "Cześć. Jestem Jarvis. System głosowy działa.", voice="Paweł")
+        data = output.read_bytes()
+        if len(data) < 1000 or data[:4] != b"RIFF":
+            raise RuntimeError("Phonon nie wygenerował prawidłowego WAV.")
+        (APP_DIR / "JARVIS_PHONON_TEST_OK.txt").write_text("OK", encoding="utf-8")
+    finally:
+        try:
+            output.unlink(missing_ok=True)
+        except OSError:
+            pass
+
 
 def wake_test():
     from vosk import Model, KaldiRecognizer, SetLogLevel
@@ -1492,6 +1530,8 @@ if __name__ == "__main__":
         keyring_test()
     elif "--voice-test" in sys.argv:
         voice_test()
+    elif "--phonon-test" in sys.argv:
+        phonon_test()
     elif "--wake-test" in sys.argv:
         wake_test()
     elif "--smoke" in sys.argv:
