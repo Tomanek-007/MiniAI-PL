@@ -24,6 +24,8 @@ RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
 VOICE_MODEL = RES_DIR / "voice" / "vosk-model-small-pl-0.22"
 PIPER_VOICE = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx"
 PIPER_CONFIG = RES_DIR / "voices" / "pl_PL-darkman-medium.onnx.json"
+PHONON_MODEL = "hf://gradium/phonon-40m-pl"
+PHONON_DEFAULT_VOICE = "Paweł"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JARVIS"
 CONFIG_PATH = DATA_DIR / "settings.json"
 HISTORY_PATH = DATA_DIR / "history.dpapi"
@@ -47,7 +49,7 @@ def _normal(text: str) -> str:
     return "".join(ch for ch in value if not unicodedata.combining(ch))
 
 def load_settings() -> dict:
-    defaults = {"gemini_free_tier_ack": False, "voice_enabled": True, "wake_enabled": True, "autostart": True}
+    defaults = {"gemini_free_tier_ack": False, "voice_enabled": True, "wake_enabled": True, "autostart": True, "voice_name": PHONON_DEFAULT_VOICE}
     try:
         stored = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         if isinstance(stored, dict):
@@ -99,6 +101,28 @@ def delete_api_key() -> None:
     except keyring.errors.PasswordDeleteError:
         pass
 
+def get_hf_token() -> str:
+    try:
+        keyring = _windows_credential_store()
+        return keyring.get_password("JARVIS-Windows", "phonon_hf_token") or ""
+    except Exception:
+        return ""
+
+def store_hf_token(token: str) -> None:
+    if not token.strip():
+        raise ValueError("Token Hugging Face jest pusty.")
+    keyring = _windows_credential_store()
+    keyring.set_password("JARVIS-Windows", "phonon_hf_token", token.strip())
+    if keyring.get_password("JARVIS-Windows", "phonon_hf_token") != token.strip():
+        raise RuntimeError("Windows Credential Manager nie potwierdził zapisu tokenu Hugging Face.")
+
+def delete_hf_token() -> None:
+    keyring = _windows_credential_store()
+    try:
+        keyring.delete_password("JARVIS-Windows", "phonon_hf_token")
+    except keyring.errors.PasswordDeleteError:
+        pass
+
 def set_windows_autostart(enabled: bool) -> None:
     if os.name != "nt":
         return
@@ -117,23 +141,76 @@ def set_windows_autostart(enabled: bool) -> None:
             except FileNotFoundError:
                 pass
 
-class PiperSpeaker:
-    def __init__(self):
-        self.voice = None
-        self.lock = threading.Lock()
+class PhononSpeaker:
+    """Naturalny polski TTS Phonon 40M; lokalny i bez chmurowego TTS API."""
+    def __init__(self, voice_getter):
+        self.voice_getter = voice_getter
+        self.tts = None
+        self.tts_lock = threading.RLock()
+        self.piper_voice = None
+        self.last_engine = "Phonon 40M / PL"
+        self.last_error = ""
 
-    def _load(self):
-        if self.voice is not None:
-            return self.voice
-        with self.lock:
-            if self.voice is not None:
-                return self.voice
-            if not PIPER_VOICE.is_file() or not PIPER_CONFIG.is_file():
-                raise FileNotFoundError("Brakuje polskiego głosu Piper Darkman w paczce.")
-            from piper_tts import PiperVoice
-            self.voice = PiperVoice.load(str(PIPER_VOICE))
-            return self.voice
+    def _load_phonon(self):
+        if self.tts is not None:
+            return self.tts
+        with self.tts_lock:
+            if self.tts is not None:
+                return self.tts
+            token = get_hf_token()
+            if not token:
+                raise RuntimeError(
+                    "Aby używać naturalnego głosu Phonon, zaakceptuj warunki modelu "
+                    "gradium/phonon-40m-pl na Hugging Face i zapisz token HF w Ustawieniach głosu."
+                )
+            os.environ["HF_TOKEN"] = token
+            import ptts
+            ptts.set_num_threads(4)
+            self.tts = ptts.TTS(PHONON_MODEL, lang="pl", quant="q8")
+            available = {str(v).casefold() for v in getattr(self.tts, "voices", [])}
+            voice = str(self.voice_getter() or PHONON_DEFAULT_VOICE)
+            if available and voice.casefold() not in available:
+                # The catalog is accent-insensitive; a first synthesis can fetch the selected voice.
+                pass
+            return self.tts
 
+    def _speak_phonon(self, text: str):
+        import sounddevice as sd
+        tts = self._load_phonon()
+        voice = str(self.voice_getter() or PHONON_DEFAULT_VOICE)
+        pcm = tts.synth(text, voice=voice)
+        sd.play(pcm, tts.sample_rate)
+        sd.wait()
+        self.last_engine = "Phonon 40M / " + voice
+        self.last_error = ""
+
+    def _speak_piper_fallback(self, text: str):
+        import numpy as np
+        import sounddevice as sd
+        from piper_tts import PiperVoice, SynthesisConfig
+        with self.tts_lock:
+            if self.piper_voice is None:
+                if not PIPER_VOICE.is_file() or not PIPER_CONFIG.is_file():
+                    raise FileNotFoundError("Brakuje awaryjnego głosu Piper.")
+                self.piper_voice = PiperVoice.load(str(PIPER_VOICE))
+            voice = self.piper_voice
+        buffer = io.BytesIO()
+        config = SynthesisConfig(length_scale=0.96, noise_scale=0.58, noise_w_scale=0.72, volume=1.0, sentence_silence=0.18)
+        with wave.open(buffer, "wb") as target:
+            voice.synthesize_wav(text, target, syn_config=config)
+        buffer.seek(0)
+        with wave.open(buffer, "rb") as wav:
+            rate, channels, width = wav.getframerate(), wav.getnchannels(), wav.getsampwidth()
+            frames = wav.readframes(wav.getnframes())
+        if width != 2:
+            raise RuntimeError("Nieobsługiwany format próbek głosu.")
+        audio = np.frombuffer(frames, dtype="<i2")
+        if channels > 1:
+            audio = audio.reshape(-1, channels)
+        sd.play(audio, rate)
+        sd.wait()
+        self.last_engine = "Piper / tryb awaryjny"
+    
     def speak(self, text: str) -> None:
         text = re.sub(r"https?://\S+", "adres internetowy", text)
         text = re.sub(r"[*_#]", "", text)
@@ -141,27 +218,16 @@ class PiperSpeaker:
         if not text:
             return
         try:
-            import numpy as np
-            import sounddevice as sd
-            from piper_tts import SynthesisConfig
-            voice = self._load()
-            buffer = io.BytesIO()
-            config = SynthesisConfig(length_scale=0.96, noise_scale=0.58, noise_w_scale=0.72, volume=1.0, sentence_silence=0.18)
-            with wave.open(buffer, "wb") as target:
-                voice.synthesize_wav(text, target, syn_config=config)
-            buffer.seek(0)
-            with wave.open(buffer, "rb") as wav:
-                rate, channels, width = wav.getframerate(), wav.getnchannels(), wav.getsampwidth()
-                frames = wav.readframes(wav.getnframes())
-            if width != 2:
-                raise RuntimeError("Nieobsługiwany format próbek głosu.")
-            audio = np.frombuffer(frames, dtype="<i2")
-            if channels > 1:
-                audio = audio.reshape(-1, channels)
-            sd.play(audio, rate)
-            sd.wait()
-        except Exception as exc:
-            raise RuntimeError("Błąd lokalnego głosu Piper: " + str(exc)) from exc
+            self._speak_phonon(text)
+        except Exception as phonon_error:
+            self.last_error = str(phonon_error)
+            try:
+                self._speak_piper_fallback(text)
+            except Exception as piper_error:
+                raise RuntimeError(
+                    "Nie udało się uruchomić głosu Phonon ani awaryjnego Piper. "
+                    + str(phonon_error) + " / " + str(piper_error)
+                ) from piper_error
 
     def stop(self):
         try:
@@ -171,8 +237,9 @@ class PiperSpeaker:
             pass
 
     def unload(self):
-        with self.lock:
-            self.voice = None
+        with self.tts_lock:
+            self.tts = None
+            self.piper_voice = None
         gc.collect()
 
 class WakeListener:
@@ -333,7 +400,7 @@ class JarvisApp:
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_background)
 
-        self.speaker = PiperSpeaker()
+        self.speaker = PhononSpeaker(lambda: self.settings.get("voice_name", PHONON_DEFAULT_VOICE))
         self.listener: WakeListener | None = None
         self.tools = JarvisTools(self)
         self.client: GeminiClient | None = None
@@ -354,8 +421,12 @@ class JarvisApp:
         self._chat_history: list[dict[str, str]] = []
         self._history_loaded = False
 
+        self.tray_icon = None
+        self.tray_thread = None
+        self.fullscreen = True
         self._style()
         self._build_ui()
+        self._setup_tray()
         self._load_chat_history()
         if self._chat_history:
             self.add_message("JARVIS", "Witaj ponownie. Jestem gotowy do pracy.")
@@ -367,7 +438,7 @@ class JarvisApp:
         self._animate_hud()
         self._monitor_memory()
         if "--startup" in sys.argv:
-            self.root.after(900, self.root.iconify)
+            self.root.after(900, self.hide_to_background)
 
     def _style(self):
         style = ttk.Style()
