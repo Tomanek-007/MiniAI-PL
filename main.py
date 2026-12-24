@@ -464,6 +464,7 @@ class JarvisApp:
         # Full-screen holographic HUD inspired by the supplied reference.
         self.root.configure(bg=BG)
         self.root.attributes("-fullscreen", True)
+        self.root.attributes("-fullscreen", True)
         self.root.bind("<F11>", self.toggle_fullscreen)
         self.root.bind("<Escape>", self.leave_fullscreen)
 
@@ -598,28 +599,272 @@ class JarvisApp:
         tk.Label(row, text=label, bg=PANEL, fg=MUTED, font=(FONT, 7, "bold")).pack(side="left")
         tk.Label(row, textvariable=variable, bg=PANEL, fg=CYAN, font=(FONT, 8, "bold")).pack(side="right")
 
+    def _on_hud_resize(self, _event=None):
+        self._draw_hud()
+
     def _draw_hud(self):
         canvas = self.hud_canvas
-        canvas.delete("all")
-        width = max(canvas.winfo_width(), 500)
-        cx, cy = width // 2, 106
+        canvas.delete("hud")
+        width = max(canvas.winfo_width(), 900)
+        height = max(canvas.winfo_height(), 600)
         phase = getattr(self, "_hud_phase", 0)
-        radius = 44 + (phase % 6)
-        for r, color, weight in [(82, "#16475C", 1), (66, "#1B6C7E", 1), (radius, CYAN, 2), (30, "#287C8C", 1)]:
-            canvas.create_oval(cx-r, cy-r, cx+r, cy+r, outline=color, width=weight)
-        canvas.create_oval(cx-20, cy-20, cx+20, cy+20, fill="#0B5368", outline=CYAN, width=2)
-        canvas.create_oval(cx-7, cy-7, cx+7, cy+7, fill="#A5FAFF", outline="")
         import math
-        for i in range(48):
-            angle = (i / 48) * math.tau + phase * 0.015
-            inner, outer = 92, 105 if i % 4 == 0 else 98
-            x1, y1 = cx + math.cos(angle)*inner, cy + math.sin(angle)*inner
-            x2, y2 = cx + math.cos(angle)*outer, cy + math.sin(angle)*outer
-            canvas.create_line(x1, y1, x2, y2, fill=CYAN if i % 4 == 0 else "#1F596D", width=2 if i % 4 == 0 else 1)
-        canvas.create_text(cx, 194, text=self.status_text.get(), fill=CYAN, font=(FONT, 9, "bold"))
-        canvas.create_text(24, 23, text="NEURAL LINK", anchor="w", fill="#4B8399", font=(FONT, 7, "bold"))
-        canvas.create_text(width-24, 23, text="GEMINI / CLOUD", anchor="e", fill="#4B8399", font=(FONT, 7, "bold"))
-        self._hud_phase = phase + 1
+        from datetime import datetime
+
+        cx, cy = width * 0.51, height * 0.47
+        scale = min(width / 1600.0, height / 900.0)
+        R = lambda value: max(1, int(value * scale))
+
+        # Subtle frame rails and curved glass edges.
+        canvas.create_arc(-width*0.08, -height*0.48, width*1.08, height*0.23,
+                          start=190, extent=160, style="arc", outline="#123D5D", width=R(2), tags="hud")
+        canvas.create_arc(-width*0.08, height*0.80, width*1.08, height*1.46,
+                          start=8, extent=164, style="arc", outline="#123D5D", width=R(2), tags="hud")
+        canvas.create_line(20, 50*scale, width-20, 50*scale, fill="#0B3554", width=R(1), tags="hud")
+        canvas.create_text(28*scale, 25*scale, text="J.A.R.V.I.S.  /  PERSONAL INTELLIGENCE SYSTEM",
+                           anchor="w", fill="#6CB4D5", font=(FONT, max(8, R(9)), "bold"), tags="hud")
+        now = datetime.now()
+        canvas.create_text(width-28*scale, 25*scale, text=now.strftime("%H:%M:%S   •   %d.%m.%Y"),
+                           anchor="e", fill="#6CB4D5", font=(FONT, max(8, R(9)), "bold"), tags="hud")
+
+        # Centre: animated neural reactor and precision reticles.
+        for radius, color, weight in [
+            (158, "#0B3658", 1), (144, "#155379", 1), (128, "#1B6C96", 2),
+            (111, "#0D4269", 1), (92, "#1C6F9B", 2), (74, "#0E426C", 1),
+            (55, "#2A8ABB", 2), (34, "#1F6B96", 1),
+        ]:
+            rr = R(radius)
+            canvas.create_oval(cx-rr, cy-rr, cx+rr, cy+rr, outline=color, width=R(weight), tags="hud")
+        canvas.create_arc(cx-R(145), cy-R(145), cx+R(145), cy+R(145),
+                          start=phase*2 % 360, extent=74, style="arc", outline=CYAN, width=R(2), tags="hud")
+        canvas.create_arc(cx-R(126), cy-R(126), cx+R(126), cy+R(126),
+                          start=(-phase*3) % 360, extent=46, style="arc", outline="#3B91C7", width=R(3), tags="hud")
+        canvas.create_arc(cx-R(91), cy-R(91), cx+R(91), cy+R(91),
+                          start=(phase*4) % 360, extent=112, style="arc", outline="#4EADE0", width=R(2), tags="hud")
+        for i in range(96):
+            angle = i * math.tau / 96 + phase * 0.004
+            inner = R(151)
+            outer = R(161 if i % 4 == 0 else 156)
+            x1, y1 = cx+math.cos(angle)*inner, cy+math.sin(angle)*inner
+            x2, y2 = cx+math.cos(angle)*outer, cy+math.sin(angle)*outer
+            canvas.create_line(x1, y1, x2, y2, fill="#2C87B7" if i % 4 == 0 else "#14486D",
+                               width=R(2 if i % 4 == 0 else 1), tags="hud")
+        canvas.create_line(cx-R(224), cy, cx+R(224), cy, fill="#154A72", width=R(1), tags="hud")
+        canvas.create_line(cx, cy-R(196), cx, cy+R(196), fill="#154A72", width=R(1), tags="hud")
+        canvas.create_oval(cx-R(42), cy-R(42), cx+R(42), cy+R(42), fill="#061C31", outline=CYAN, width=R(2), tags="hud")
+        canvas.create_oval(cx-R(22), cy-R(22), cx+R(22), cy+R(22), fill="#0C5B83", outline="#70D8F7", width=R(2), tags="hud")
+        canvas.create_oval(cx-R(8), cy-R(8), cx+R(8), cy+R(8), fill="#B5F3FF", outline="", tags="hud")
+        canvas.create_text(cx, cy+R(188), text=self.status_text.get().upper(),
+                           fill=CYAN, font=(FONT, max(8, R(10)), "bold"), tags="hud")
+        canvas.create_text(cx, cy-R(185), text="NEURAL CORE  //  ACTIVE", fill="#5FAED8",
+                           font=(FONT, max(7, R(8)), "bold"), tags="hud")
+
+        # Left: rotary system selector and vertical sensor rail.
+        lx, ly, lr = width*0.205, height*0.55, R(112)
+        for radius, color in [(112,"#12476C"),(100,"#1C6D9A"),(82,"#0E3D63"),(58,"#1F7DAA"),(34,"#124D78")]:
+            rr=R(radius)
+            canvas.create_oval(lx-rr,ly-rr,lx+rr,ly+rr,outline=color,width=R(2),tags="hud")
+        for i in range(32):
+            a=i*math.tau/32
+            r1,r2=R(88),R(106 if i%4==0 else 98)
+            canvas.create_line(lx+math.cos(a)*r1,ly+math.sin(a)*r1,
+                               lx+math.cos(a)*r2,ly+math.sin(a)*r2,
+                               fill="#43A6D6" if i%4==0 else "#174E75",width=R(2 if i%4==0 else 1),tags="hud")
+        for i in range(6):
+            a=(phase*0.015+i*math.tau/6)
+            x=lx+math.cos(a)*R(69); y=ly+math.sin(a)*R(69)
+            canvas.create_oval(x-R(8),y-R(8),x+R(8),y+R(8),outline="#4FB9E8",width=R(2),tags="hud")
+        canvas.create_oval(lx-R(25),ly-R(25),lx+R(25),ly+R(25),fill="#0A2B48",outline=CYAN,width=R(2),tags="hud")
+        canvas.create_oval(lx-R(12),ly-R(12),lx+R(12),ly+R(12),fill="#54BDEB",outline="",tags="hud")
+        canvas.create_text(lx, ly+R(136), text="SYSTEM MODULES", fill="#66BCE7", font=(FONT,max(7,R(8)),"bold"), tags="hud")
+        for idx,label in enumerate(("APPS","FILES","WEB","WINDOWS","AUDIO")):
+            yy=ly-R(74)+idx*R(28)
+            canvas.create_text(lx-R(172),yy,text=label,anchor="w",fill="#75B4D3",font=(FONT,max(7,R(8))),tags="hud")
+            canvas.create_line(lx-R(111),yy,lx-R(79),yy,fill="#174E74",width=R(1),tags="hud")
+
+        # Left edge vertical telemetry bar.
+        railx=R(42)
+        canvas.create_line(railx,R(105),railx,height-R(130),fill="#1D6792",width=R(2),tags="hud")
+        for i in range(17):
+            yy=R(105)+i*(height-R(235))/16
+            tick=R(28 if i%4==0 else 13)
+            canvas.create_line(railx,yy,railx+tick,yy,fill="#2D8FC0" if i%4==0 else "#194D70",width=R(1),tags="hud")
+        canvas.create_text(railx+R(40),R(88),text="SENSORS",anchor="w",fill="#5EA6CA",font=(FONT,max(7,R(7))),tags="hud")
+
+        # Right: globe and human-system silhouette.
+        gx,gy,gr=width*0.835,height*0.265,R(82)
+        canvas.create_oval(gx-gr,gy-gr,gx+gr,gy+gr,outline="#2784B8",width=R(2),tags="hud")
+        canvas.create_oval(gx-R(65),gy-R(82),gx+R(65),gy+R(82),outline="#1A628F",width=R(1),tags="hud")
+        canvas.create_oval(gx-R(30),gy-R(82),gx+R(30),gy+R(82),outline="#1A628F",width=R(1),tags="hud")
+        canvas.create_oval(gx-gr,gy-R(30),gx+gr,gy+R(30),outline="#1A628F",width=R(1),tags="hud")
+        canvas.create_line(gx-gr,gy,gx+gr,gy,fill="#1A628F",width=R(1),tags="hud")
+        # Stylized continent polygons, decorative only.
+        continents=[
+            [(-.62,-.18),(-.42,-.45),(-.16,-.50),(-.08,-.28),(-.28,-.12),(-.34,.08),(-.52,.04)],
+            [(-.18,.08),(.02,.14),(.12,.42),(-.04,.68),(-.20,.42)],
+            [(.12,-.36),(.38,-.50),(.62,-.32),(.50,-.08),(.26,-.04),(.16,.12),(.04,-.08)],
+            [(.28,.18),(.48,.12),(.58,.34),(.38,.54),(.24,.38)],
+        ]
+        for poly in continents:
+            pts=[]
+            for px,py in poly:
+                pts.extend([gx+px*gr,gy+py*gr])
+            canvas.create_polygon(*pts,fill="#0E4D78",outline="#2C8FBD",width=R(1),tags="hud")
+        canvas.create_text(gx,gy+gr+R(17),text="GLOBAL NETWORK",fill="#5CB2DE",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+
+        # Human outline visualizer.
+        hx,hy=width*0.835,height*0.59
+        canvas.create_oval(hx-R(13),hy-R(64),hx+R(13),hy-R(38),outline="#62C6EC",width=R(2),tags="hud")
+        canvas.create_line(hx,hy-R(38),hx,hy+R(24),fill="#62C6EC",width=R(3),tags="hud")
+        canvas.create_line(hx,hy-R(22),hx-R(23),hy+R(3),fill="#62C6EC",width=R(2),tags="hud")
+        canvas.create_line(hx,hy-R(22),hx+R(23),hy+R(3),fill="#62C6EC",width=R(2),tags="hud")
+        canvas.create_line(hx,hy+R(24),hx-R(17),hy+R(65),fill="#62C6EC",width=R(3),tags="hud")
+        canvas.create_line(hx,hy+R(24),hx+R(17),hy+R(65),fill="#62C6EC",width=R(3),tags="hud")
+        canvas.create_oval(hx-R(31),hy-R(69),hx+R(31),hy+R(69),outline="#164C70",width=R(1),tags="hud")
+        canvas.create_text(hx,hy+R(86),text="OPERATOR LINK",fill="#5CAED6",font=(FONT,max(7,R(7)),"bold"),tags="hud")
+
+        # Right-side system nodes.
+        nodes=[("NET",.74,.65),("FILES",.79,.74),("AUDIO",.88,.74),("APPS",.93,.65)]
+        for label,nx,ny in nodes:
+            x,y=width*nx,height*ny
+            rr=R(23)
+            canvas.create_oval(x-rr,y-rr,x+rr,y+rr,outline="#2686B8",width=R(2),tags="hud")
+            canvas.create_oval(x-R(7),y-R(7),x+R(7),y+R(7),fill="#1E78A8",outline="#65C8EC",width=R(1),tags="hud")
+            canvas.create_text(x,y+R(34),text=label,fill="#69B7DA",font=(FONT,max(6,R(7)),"bold"),tags="hud")
+
+        # Bottom telemetry bands like the reference control console.
+        by=height-R(108)
+        left=width*0.36; right=width*0.66
+        canvas.create_rectangle(left,by,right,by+R(62),outline="#1B719F",width=R(1),fill="#061A2B",tags="hud")
+        canvas.create_line(left,by+R(20),right,by+R(20),fill="#16527A",width=R(1),tags="hud")
+        canvas.create_text(left+R(14),by+R(11),text="SYSTEM MONITOR",anchor="w",fill="#70C6EA",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(left+R(16),by+R(40),text=f"CPU   {getattr(self,'cpu_percent',0):.0f}%     RAM   {self.ram_status.get()}",
+                           anchor="w",fill="#91C8E1",font=(FONT,max(7,R(8))),tags="hud")
+        canvas.create_text(right-R(14),by+R(40),text=f"API   {self.api_status.get()}    MIC   {self.mic_status.get()}",
+                           anchor="e",fill="#91C8E1",font=(FONT,max(7,R(8))),tags="hud")
+        canvas.create_oval(cx-R(36),by-R(8),cx+R(36),by+R(64),fill="#061A2B",outline="#2B8EB9",width=R(2),tags="hud")
+        canvas.create_oval(cx-R(22),by+R(6),cx+R(22),by+R(50),outline=CYAN,width=R(2),tags="hud")
+        for i in range(11):
+            x=width*0.28+i*width*0.044
+            yy=by+R(75)
+            canvas.create_line(x,yy,x,yy-R(6 if i%2==0 else 3),fill="#195A80",width=R(1),tags="hud")
+        canvas.create_text(width/2,height-R(15),text="ALWAYS LISTENING  •  LOCAL WAKE WORD  •  CLOUD INTELLIGENCE",
+                           fill="#3E86AA",font=(FONT,max(7,R(7)),"bold"),tags="hud")
+
+        # Static info panels and live status labels.
+        canvas.create_text(width*0.115,height*0.18,text="LOCAL SYSTEM",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(width*0.115,height*0.21,text="WINDOWS 11  /  i5-13450HX",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(8))),tags="hud")
+        canvas.create_text(width*0.115,height*0.245,text="VOICE  /  PHONON PL 40M",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(8))),tags="hud")
+        canvas.create_text(width*0.91,height*0.16,text="NETWORK",anchor="w",fill="#65B6DD",font=(FONT,max(7,R(8)),"bold"),tags="hud")
+        canvas.create_text(width*0.91,height*0.19,text="GEMINI / FREE TIER",anchor="w",fill="#7AB8D3",font=(FONT,max(7,R(7))),tags="hud")
+        canvas.create_text(width*0.91,height*0.22,text="LOCAL AUDIO / PRIVATE",anchor="w",fill="#7AB8D3",font=(FONT,max(6,R(7))),tags="hud")
+
+        # Embed functional controls into the hologram.
+        canvas.coords(self.header_window,width-20,58)
+        canvas.coords(self.left_controls_window,22,height-R(70))
+        canvas.coords(self.right_actions_window,width-22,100)
+        canvas.coords(self.composer_window,width*0.50,height-R(58))
+        canvas.itemconfigure(self.composer_window,width=int(width*0.62))
+        self._hud_phase = (phase+3) % 10000
+
+    def toggle_fullscreen(self, _event=None):
+        self.fullscreen = not self.fullscreen
+        self.root.attributes("-fullscreen", self.fullscreen)
+        if not self.fullscreen:
+            self.root.state("zoomed")
+        return "break"
+
+    def leave_fullscreen(self, _event=None):
+        self.fullscreen = False
+        self.root.attributes("-fullscreen", False)
+        self.root.state("zoomed")
+        return "break"
+
+    def open_settings(self):
+        self.settings_window.deiconify()
+        self.settings_window.lift()
+        self.settings_window.focus_force()
+
+    def open_chat_log(self):
+        self.chat_window.deiconify()
+        self.chat_window.lift()
+        self.chat_window.focus_force()
+
+    def _save_voice_name(self, _event=None):
+        if hasattr(self, "voice_combo"):
+            self.settings["voice_name"] = self.voice_combo.get() or PHONON_DEFAULT_VOICE
+            save_settings(self.settings)
+
+    def save_hf_token(self):
+        token = self.hf_token_entry.get().strip()
+        if not token:
+            messagebox.showwarning("Brak tokenu", "Wklej token Hugging Face z prawem pobrania modelu Phonon.")
+            return
+        try:
+            store_hf_token(token)
+            self.hf_token_entry.delete(0, "end")
+            self.speaker.unload()
+            messagebox.showinfo("Token zapisany", "Token zapisano w Windows Credential Manager. Przy pierwszym użyciu JARVIS pobierze model Phonon PL 40M i głos.")
+            self.add_message("JARVIS", "Token Hugging Face zapisany. Naturalny głos Phonon będzie pobrany przy pierwszej wypowiedzi.")
+        except Exception as exc:
+            messagebox.showerror("Nie udało się zapisać tokenu", str(exc))
+
+    def delete_hf_token(self):
+        if not messagebox.askyesno("Usunąć token Hugging Face?", "JARVIS usunie zapisany token HF. Naturalny głos Phonon nie będzie mógł pobrać modelu, jeśli nie jest już w cache. Czy potwierdzasz?"):
+            return
+        try:
+            delete_hf_token()
+            self.speaker.unload()
+            messagebox.showinfo("Usunięto", "Token Hugging Face został usunięty.")
+        except Exception as exc:
+            messagebox.showerror("Błąd", str(exc))
+
+    def test_voice(self):
+        self._save_voice_name()
+        def work():
+            try:
+                self.speaker.speak("Dzień dobry. Jestem Jarvis. System głosowy działa poprawnie.")
+                result = self.speaker.last_engine
+                self.root.after(0, lambda: self.add_message("JARVIS", "Test głosu zakończony: " + result))
+            except Exception as exc:
+                error = str(exc)
+                self.root.after(0, lambda: messagebox.showerror("Test głosu", error))
+        threading.Thread(target=work, daemon=True, name="JARVIS-Voice-Test").start()
+
+    def _setup_tray(self):
+        if self.tray_icon is not None:
+            return
+        try:
+            import pystray
+            from PIL import Image, ImageDraw
+            image=Image.new("RGBA",(64,64),(3,12,22,255))
+            draw=ImageDraw.Draw(image)
+            draw.ellipse((4,4,60,60),outline=(43,180,232,255),width=3)
+            draw.ellipse((12,12,52,52),outline=(22,104,151,255),width=2)
+            draw.ellipse((25,25,39,39),fill=(160,238,255,255))
+            draw.text((21,3),"J",fill=(80,207,242,255))
+            menu=pystray.Menu(
+                pystray.MenuItem("Pokaż JARVIS",lambda icon,item:self.root.after(0,self.show_from_tray),default=True),
+                pystray.MenuItem("Wstrzymaj / wznów nasłuch",lambda icon,item:self.root.after(0,self.toggle_mic)),
+                pystray.MenuItem("Otwórz komunikację",lambda icon,item:self.root.after(0,self.open_chat_log)),
+                pystray.MenuItem("Zakończ JARVIS",lambda icon,item:self.root.after(0,self.confirm_exit)),
+            )
+            self.tray_icon=pystray.Icon("JARVIS",image,"JARVIS aktywny — nasłuchuje hasła",menu)
+            self.tray_thread=threading.Thread(target=self.tray_icon.run,daemon=True,name="JARVIS-Tray")
+            self.tray_thread.start()
+        except Exception as exc:
+            self.tray_icon=None
+            self.add_message("JARVIS","Nie udało się uruchomić ikony zasobnika Windows: "+str(exc))
+
+    def show_from_tray(self):
+        if self._closing:
+            return
+        self.root.deiconify()
+        self.fullscreen=True
+        self.root.attributes("-fullscreen",True)
+        self.root.lift()
+        self.root.focus_force()
+        self._draw_hud()
 
     def _animate_hud(self):
         if self._closing:
