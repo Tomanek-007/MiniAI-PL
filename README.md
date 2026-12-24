@@ -2,52 +2,49 @@
 
 Bezpłatny, lokalny asystent AI do Windows — bez abonamentu, konta w usłudze AI i klucza API.
 
-## Funkcje
+## Co robi
 
-- Lokalny czat tekstowy na modelu Qwen2.5-0.5B-Instruct GGUF Q4.
-- Działa offline po rozpakowaniu; standardowa rozmowa nie wysyła danych do internetu.
-- Wyszukiwanie WWW na żądanie: wpisz /szukaj fraza.
-- Rozmowa głosowa po polsku: przycisk Mów (5 s). Rozpoznawanie przez Vosk działa lokalnie.
-- Czytanie odpowiedzi: zaznacz Odpowiadaj głosem. Używa syntezatora Windows; jakość polskiego głosu zależy od zainstalowanego głosu w Windows.
-- Bezpieczne sterowanie komputerem: uruchamianie wybranych programów, otwieranie znanych folderów i stron, pokazanie pulpitu, sterowanie głośnością, pauza i blokada komputera.
+- Czat AI działa lokalnie i offline na modelu Qwen2.5-0.5B-Instruct GGUF Q4.
+- Odświeżony ciemny interfejs z panelem stanu, historią rozmowy i polem wiadomości.
+- Sam uruchamia wyszukiwanie WWW przy prośbach o szukanie oraz pytaniach o aktualne informacje, pogodę, kursy, wiadomości i bieżące osoby/funkcje. Nie trzeba wpisywać /szukaj.
+- Wyszukiwanie próbuje DuckDuckGo HTML, DuckDuckGo Lite i Bing. Do wyszukiwania potrzebny jest internet; serwisy mogą ograniczać automatyczne zapytania.
+- Głos: po uruchomieniu programu lokalny mikrofon nasłuchuje hasła „Hej Mini”. Po krótkim sygnale powiedz polecenie lub pytanie — nie trzeba naciskać przycisku.
+- Nasłuch można wstrzymać/wznowić przełącznikiem w panelu po lewej.
+- Odpowiedzi są domyślnie czytane na głos przez Windows System.Speech. Program wybiera polski głos Windows, jeżeli jest zainstalowany; w przeciwnym razie użyje domyślnego głosu systemowego.
+- Sterowanie komputerem rozpoznaje zwykłe sformułowania, np. „otwórz notatnik”, „uruchom kalkulator”, „otwórz YouTube”, „zwiększ głośność”, „pokaż pulpit”.
 - Historia ostatnich wiadomości jest zapisywana lokalnie w %LOCALAPPDATA%/MiniAI_PL/history.json.
 
-## Komendy komputera
+## Głos i prywatność
 
-Wpisz /komendy lub kliknij przycisk Komendy. Przykłady:
-- otwórz notatnik
-- otwórz kalkulator
-- otwórz eksplorator
-- otwórz dokumenty
-- otwórz youtube
-- pokaż pulpit
-- zwiększ głośność, ścisz, wycisz
-- zablokuj komputer
-- /url https://example.com
+Rozpoznawanie hasła i poleceń działa lokalnie przez Vosk. Dźwięk nie jest wysyłany do serwera i nie jest zapisywany jako nagranie. Mikrofon pozostaje aktywny po uruchomieniu aplikacji, aż do wstrzymania go w panelu. Możesz powiedzieć „Hej Mini”, zaczekać na sygnał i dopiero wtedy wypowiedzieć polecenie. Gdy asystent przetwarza odpowiedź i mówi, nasłuch jest czasowo wstrzymany, żeby nie rozpoznawał własnego głosu.
 
-Działania są ograniczone do jawnej listy. Model nie może wykonać dowolnego polecenia PowerShell/CMD ani usuwać plików.
+Ciągły nasłuch oznacza większe zużycie pamięci niż wcześniejszy tryb przycisku: model Vosk może wykorzystywać około 300 MB RAM, gdy jest załadowany. Jeśli zależy Ci na prywatności lub oszczędzaniu zasobów, wstrzymaj mikrofon przyciskiem z lewego panelu.
+
+## Ograniczenia
+
+Qwen2.5-0.5B jest małym modelem, dzięki czemu paczka i zużycie zasobów są niższe. Nie dorównuje większym modelom w złożonym rozumowaniu. Wyszukiwanie WWW poprawia odpowiedzi o aktualnych rzeczach, ale korzysta z publicznych stron wyszukiwarek i nie jest gwarantowane bez limitu ani odporne na blokady/rate limit.
+
+Czytanie odpowiedzi korzysta z głosów Windows. Aby uzyskać naturalną polską wymowę, w systemie powinien być zainstalowany polski głos mowy. Jeżeli go nie ma, Windows może użyć innego głosu.
+
+Sterowanie komputerem jest celowo ograniczone do jawnie dozwolonych działań. Aplikacja nie wykonuje dowolnych skryptów PowerShell/CMD, nie usuwa plików i nie pozwala modelowi samodzielnie uruchamiać dowolnych poleceń.
 
 ## Zużycie zasobów
 
 - Model AI: Qwen2.5 0.5B Q4.
-- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 768, batch 32.
-- Rozpoznawanie głosu jest ładowane dopiero po naciśnięciu przycisku. Polski model Vosk zajmuje ok. 50 MB na dysku; dokumentacja Vosk podaje ok. 300 MB RAM podczas działania modelu. Po rozpoznaniu model jest zwalniany.
+- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 1024, batch 32.
+- Polski model Vosk: około 50 MB na dysku; około 300 MB RAM podczas ciągłego nasłuchu.
 - Synteza mowy korzysta z Windows, bez dodatkowego lokalnego modelu AI.
-- Nie ma ciągłego nasłuchiwania mikrofonu.
+- Zwykła rozmowa nie wymaga internetu. Internet jest używany przy wyszukiwaniu.
 
-Mały model 0.5B jest oszczędny, ale słabszy od dużych modeli. Mały model mowy może gorzej rozpoznawać hałas, akcent lub szybkie wypowiedzi.
+## Czy to jest darmowe?
 
-## Czy to jest darmowe i nielimitowane?
+Program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Model Qwen GGUF jest opublikowany na licencji Apache 2.0; Vosk i polski model mowy również mają licencję Apache 2.0; llama-cpp-python ma licencję MIT; sounddevice ma licencję MIT.
 
-Sam program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Model Qwen GGUF jest opublikowany na licencji Apache 2.0; Vosk i polski model mowy również mają licencję Apache 2.0; llama-cpp-python ma licencję MIT; sounddevice ma licencję MIT.
-
-Wyszukiwanie WWW wymaga zwykłego dostępu do internetu i podlega zasadom serwisu wyszukiwarki. GitHub Actions na standardowych runnerach w publicznym repozytorium jest bezpłatne i bez limitu minut, ale przechowywanie artefaktów ma osobne limity. Ta aplikacja nie wymaga GitHub Actions do codziennego działania.
-
-Koszt internetu, sprzętu, prądu lub opcjonalnego głosu systemowego nie jest opłatą za MiniAI.
+Wyszukiwanie WWW wymaga zwykłego dostępu do internetu i podlega zasadom serwisów wyszukiwania. Koszt internetu, sprzętu i prądu nie jest opłatą za MiniAI.
 
 ## Instalacja
 
-1. Pobierz asset MiniAI_PL_WINDOWS.zip z najnowszego wydania GitHub Releases.
+1. Pobierz MiniAI_PL_WINDOWS.zip z najnowszego wydania GitHub Releases.
 2. Rozpakuj cały folder.
 3. Uruchom MiniAI_PL.exe.
 4. Nie przenoś samego EXE poza folder — potrzebuje bibliotek i modeli z podfolderów.
