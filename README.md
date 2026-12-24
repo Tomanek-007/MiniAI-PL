@@ -55,7 +55,7 @@ Program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika token
 - llama-cpp-python: MIT.
 - Vosk: Apache 2.0.
 - Piper TTS: GPL-3.0-or-later.
-- Polski głos Piper Darkman medium: model card wskazuje dataset CC0.
+- Polski głos Piper Darkman medium: repozytorium głosów deklaruje licencję MIT; karta modelu wskazuje CC0 dla zbioru danych treningowych.
 - sounddevice: MIT.
 
 Wyszukiwanie WWW korzysta z publicznych serwisów i podlega ich regulaminom oraz ewentualnym ograniczeniom antybotowym. Koszty internetu, sprzętu i prądu nie są opłatą za MiniAI.
