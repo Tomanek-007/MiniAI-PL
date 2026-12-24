@@ -36,11 +36,12 @@ The Gemini Free Tier is not unlimited and is not guaranteed for every Google acc
 
 JARVIS has typed tools for:
 - Mouse, click, move, drag, scroll, keyboard shortcuts and text entry.
-- Windows UI Automation: inspect visible controls, click buttons/controls, set ordinary text fields, focus/minimize/maximize/restore/close windows.
+- Windows UI Automation: inspect visible controls (with consent), click buttons/controls by name or Automation ID, set ordinary text fields, focus/minimize/maximize/restore/close windows.
+- Media keys and volume control; lock, sleep, sign out, restart or shut down Windows after separate confirmation.
 - Browser navigation, tabs and find-on-page.
 - Launching installed programs and games through Start Menu shortcuts.
 - Opening Windows Settings pages.
-- Creating, reading (with consent), copying, moving, renaming and recycling files/folders on local fixed drives outside protected Windows/system and credential directories.
+- Opening, creating, reading (with consent), copying, moving, renaming and recycling files/folders on local fixed drives outside protected Windows/system and credential directories.
 - Public web search and reading public web pages.
 - Installing apps by exact winget package ID after confirmation.
 
