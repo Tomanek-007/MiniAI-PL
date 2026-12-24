@@ -314,6 +314,7 @@ class GeminiClient:
 
             contents.append(model_content)
             function_response_parts = []
+            pending_inline_attachments = []
             for call in calls:
                 name = call.get("name", "")
                 args = call.get("args") or {}
@@ -328,16 +329,23 @@ class GeminiClient:
                             "response": {"result": result_text[:12000]},
                         }
                     })
-                    if result.get("attachment"):
-                        attachment = result["attachment"]
-                        function_response_parts.append({
-                            "inlineData": {"mimeType": attachment["mime_type"], "data": attachment["data"]}
-                        })
+                    attachment = result.get("attachment")
+                    if attachment and attachment.get("mime_type") and attachment.get("data"):
+                        # Gemini expects visual content as a separate user message, not as a part of functionResponse.
+                        pending_inline_attachments.append(attachment)
                 except Exception as exc:
                     function_response_parts.append({
                         "functionResponse": {"name": name, "response": {"error": str(exc)[:1000]}}
                     })
             contents.append({"role": "user", "parts": function_response_parts})
+            for attachment in pending_inline_attachments:
+                contents.append({
+                    "role": "user",
+                    "parts": [
+                        {"text": "Załącznik wizualny do bieżącego zadania został udostępniony przez użytkownika po osobnym potwierdzeniu. Przeanalizuj go w kontekście pierwotnego polecenia. Nie wykonuj działań wrażliwych bez potwierdzenia."},
+                        {"inlineData": {"mimeType": attachment["mime_type"], "data": attachment["data"]}},
+                    ],
+                })
 
         raise RuntimeError("Przerwałem po 7 krokach, żeby uniknąć zapętlenia automatyzacji.")
 
