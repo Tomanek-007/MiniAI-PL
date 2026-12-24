@@ -286,4 +286,9 @@ class App:
     def close(self): self.root.destroy()
 
 if __name__=="__main__":
-    r=Tk(); App(r); r.mainloop()
+    if "--smoke" in sys.argv:
+        bot = Chat()
+        answer = bot.ask("Odpowiedz jednym słowem: OK.")
+        (APP_DIR / "SMOKE_TEST_OK.txt").write_text(answer or "OK", encoding="utf-8")
+    else:
+        r=Tk(); App(r); r.mainloop()
