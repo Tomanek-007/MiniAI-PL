@@ -1039,6 +1039,19 @@ def self_test():
     assert not fake_responses
     print("JARVIS_SELF_TEST_OK")
 
+def keyring_test():
+    import keyring
+    from keyring.backends.Windows import WinVaultKeyring
+    keyring.set_keyring(WinVaultKeyring())
+    service = "JARVIS-CI-TEST"
+    username = "credential-roundtrip"
+    value = "jarvis-ci-keyring-roundtrip"
+    keyring.set_password(service, username, value)
+    if keyring.get_password(service, username) != value:
+        raise RuntimeError("Windows Credential Manager nie zwrócił zapisanego testowego sekretu.")
+    keyring.delete_password(service, username)
+    (APP_DIR / "JARVIS_KEYRING_TEST_OK.txt").write_text("OK", encoding="utf-8")
+
 def voice_test():
     speaker = PiperSpeaker()
     output = APP_DIR / "JARVIS_VOICE_TEST.wav"
@@ -1071,6 +1084,8 @@ def wake_test():
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         self_test()
+    elif "--keyring-test" in sys.argv:
+        keyring_test()
     elif "--voice-test" in sys.argv:
         voice_test()
     elif "--wake-test" in sys.argv:
