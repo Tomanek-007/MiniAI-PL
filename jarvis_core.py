@@ -619,7 +619,7 @@ class JarvisTools:
             if target is None:
                 raise FileNotFoundError("Nie znaleziono kontrolki „" + control_name + "”.")
             label = (target.element_info.name or control_name).strip()
-            danger_terms = ("buy", "purchase", "delete", "remove", "send", "submit", "pay", "payment", "install", "confirm", "purchase", "kup", "usuń", "wyślij", "płat", "instal", "zatwierd")
+            danger_terms = ("buy", "purchase", "delete", "remove", "send", "submit", "pay", "payment", "install", "confirm", "save", "overwrite", "kup", "usuń", "wyślij", "płat", "instal", "zatwierd", "zapisz", "nadpisz")
             if any(term in label.casefold() for term in danger_terms):
                 if not self._confirm("Potwierdź ważną akcję", f"JARVIS chce kliknąć „{label}” w oknie „{target_window.window_text()}”. Czy potwierdzasz?"):
                     return {"result": "Użytkownik anulował kliknięcie kontrolki."}
@@ -1025,8 +1025,14 @@ class JarvisTools:
                 raise PermissionError("Skróty otwierające powłoki i menu administracyjne są zablokowane.")
             if not keys or len(keys) > 5 or any(key not in allowed for key in keys):
                 raise ValueError("Niedozwolony lub nieprawidłowy skrót klawiszowy.")
-            if keys == ["delete"] or ("alt" in keys and "f4" in keys):
-                if not self._confirm("Potwierdź skrót klawiaturowy", "JARVIS chce wykonać potencjalnie destrukcyjny skrót: " + "+".join(keys) + ". Czy potwierdzasz?"):
+            risky_shortcut = (
+                keys == ["delete"]
+                or ("alt" in keys and "f4" in keys)
+                or ("ctrl" in keys and ("s" in keys or "w" in keys))
+                or ("ctrl" in keys and "shift" in keys and "s" in keys)
+            )
+            if risky_shortcut:
+                if not self._confirm("Potwierdź skrót klawiaturowy", "JARVIS chce wykonać skrót, który może zapisać/zmienić plik albo zamknąć okno: " + "+".join(keys) + ". Czy potwierdzasz?"):
                     return {"result": "Użytkownik anulował skrót."}
             pyautogui.hotkey(*keys)
             return {"result": "Wysłano skrót " + "+".join(keys) + "."}
@@ -1079,6 +1085,9 @@ class JarvisTools:
             "find": ("ctrl", "f"),
         }
         if action in shortcuts:
+            if action == "close_tab":
+                if not self._confirm("Zamknąć kartę przeglądarki?", "Zamknięcie karty może utracić niezapisane formularze lub zmiany. Czy potwierdzasz?"):
+                    return "Użytkownik anulował zamknięcie karty."
             pyautogui.hotkey(*shortcuts[action])
             if action == "find" and text:
                 pyautogui.write(text, interval=0.01)
