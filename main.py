@@ -1370,14 +1370,19 @@ class JarvisApp:
         if self._closing:
             return
         self._setup_tray()
-        self.root.withdraw()
+        if self.tray_icon is None:
+            messagebox.showwarning(
+                "Zasobnik Windows niedostępny",
+                "Nie udało się utworzyć ikony JARVIS w zasobniku. Pozostawiam HUD widoczny, abyś nie stracił dostępu do programu."
+            )
+            return
         self.status_text.set("JARVIS DZIAŁA W TLE")
         try:
             self.header_pill.configure(text="● JARVIS ACTIVE IN BACKGROUND")
-            if self.tray_icon:
-                self.tray_icon.title = "JARVIS aktywny — nasłuchuje hasła"
+            self.tray_icon.title = "JARVIS aktywny — nasłuchuje hasła"
         except Exception:
             pass
+        self.root.withdraw()
 
     def confirm_exit(self):
         if self._closing:
@@ -1391,7 +1396,11 @@ class JarvisApp:
         ):
             self.close()
         else:
-            self.root.withdraw()
+            if self.tray_icon is not None:
+                self.root.withdraw()
+            else:
+                self.root.deiconify()
+                self.root.lift()
 
     def close(self):
         self._closing = True
