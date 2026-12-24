@@ -52,6 +52,10 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "computer_status", "description": "Pokaż użycie RAM/CPU i informacje o systemie.", "parameters": _schema({})},
         {"name": "list_windows", "description": "Pokaż nazwy widocznych okien Windows, aby można było wskazać aktywne okno.", "parameters": _schema({})},
         {"name": "focus_window", "description": "Ustaw fokus na oknie po jego tytule. Wymaga aktywnej sesji sterowania.", "parameters": _schema({"title": {"type": S, "description": "Fragment tytułu okna"}}, ["title"])},
+        {"name": "inspect_window", "description": "Odczytaj lokalnie kontrolki aktywnego lub wskazanego okna Windows (nazwy, typy i identyfikatory) po osobnej zgodzie na wysłanie tej listy do Gemini.", "parameters": _schema({"window_title": {"type": S, "description": "Fragment tytułu okna, opcjonalnie"}}, [])},
+        {"name": "uia_click", "description": "Kliknij kontrolkę Windows UI Automation po jej nazwie lub Automation ID. Wymaga aktywnego pełnego sterowania; akcje wrażliwe wymagają potwierdzenia.", "parameters": _schema({"window_title": {"type": S, "description": "Fragment tytułu okna"}, "control_name": {"type": S, "description": "Nazwa kontrolki lub Automation ID"}, "control_type": {"type": S, "description": "Opcjonalny typ kontrolki"}}, ["window_title", "control_name"])},
+        {"name": "uia_set_value", "description": "Wpisz wartość do kontrolki tekstowej przez Windows UI Automation. Nie używaj do haseł, kodów logowania ani danych płatniczych.", "parameters": _schema({"window_title": {"type": S, "description": "Fragment tytułu okna"}, "control_name": {"type": S, "description": "Nazwa kontrolki lub Automation ID"}, "value": {"type": S, "description": "Tekst do wpisania"}}, ["window_title", "control_name", "value"])},
+        {"name": "window_action", "description": "Zminimalizuj, zmaksymalizuj, przywróć lub zamknij wskazane okno Windows. Zamykanie wymaga potwierdzenia.", "parameters": _schema({"window_title": {"type": S, "description": "Fragment tytułu okna"}, "action": {"type": S, "enum": ["minimize", "maximize", "restore", "close"], "description": "Akcja okna"}}, ["window_title", "action"])},
         {"name": "open_windows_settings", "description": "Otwórz określoną sekcję Ustawień Windows.", "parameters": _schema({"section": {"type": E, "enum": ["display", "sound", "network", "bluetooth", "apps", "update", "privacy", "system", "storage"], "description": "Sekcja ustawień"}}, ["section"])},
         {"name": "open_folder", "description": "Otwórz folder użytkownika w Eksploratorze Windows. Nie wysyła zawartości folderu do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz profilu użytkownika"}}, ["path"])},
         {"name": "create_directory", "description": "Utwórz folder w profilu użytkownika. Zawsze wymaga potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka nowego folderu w profilu użytkownika"}}, ["path"])},
@@ -400,19 +404,24 @@ class JarvisTools:
         if not requested.is_absolute():
             requested = Path.home() / requested
         resolved = requested.resolve(strict=False)
-        home = Path.home().resolve()
-        try:
-            resolved.relative_to(home)
-        except ValueError:
-            raise PermissionError("Dostęp dozwolony jest tylko w katalogach użytkownika.")
+        # Allow regular files on local fixed drives, not just Documents/Desktop.
+        # Windows/system roots and credential stores remain off-limits.
+        drive = resolved.drive.upper()
+        if not re.fullmatch(r"[A-Z]:", drive):
+            raise PermissionError("Dozwolone są lokalne dyski Windows. Ścieżki sieciowe/UNC są zablokowane.")
+        parts = [part.casefold() for part in resolved.parts]
         forbidden = {
-            "appdata", ".ssh", ".aws", ".azure", ".gnupg", "cookies", "login data",
-            "local state", "wallets", "credentials", "credentials.db",
+            "windows", "program files", "program files (x86)", "programdata",
+            "appdata", "$recycle.bin", "system volume information", "recovery",
+            "perflogs", "windowsapps", ".ssh", ".aws", ".azure", ".gnupg",
+            "cookies", "login data", "wallets", "credentials",
         }
-        if any(part.casefold() in forbidden for part in resolved.parts):
-            raise PermissionError("Ta ścieżka zawiera dane systemowe lub poufne i jest zablokowana.")
+        if any(part in forbidden for part in parts):
+            raise PermissionError("Ta ścieżka zawiera systemowe lub poufne dane i jest zablokowana.")
         if resolved.name.casefold() in {".env", "id_rsa", "id_ed25519", "secrets.json", "credentials.json"}:
             raise PermissionError("Pliki z sekretami są zablokowane.")
+        if len(resolved.parts) <= 1:
+            raise PermissionError("Nie pozwalam na operacje na całym korzeniu dysku.")
         return resolved
 
     def _start_menu_shortcuts(self) -> list[tuple[str, Path]]:
@@ -532,6 +541,152 @@ class JarvisTools:
                 except Exception:
                     continue
             raise FileNotFoundError("Nie znalazłem widocznego okna z takim tytułem.")
+        if name == "inspect_window":
+            if not self._confirm("Udostępnić strukturę okna Gemini?", "JARVIS odczyta nazwy i typy kontrolek wskazanego okna. Mogą zawierać prywatny tekst, nazwy plików lub dane formularza; lista zostanie wysłana do Google Gemini. Czy zezwalasz?"):
+                return {"result": "Użytkownik odmówił udostępnienia struktury okna."}
+            from pywinauto import Desktop
+            fragment = str(args.get("window_title", "")).casefold().strip()
+            windows = []
+            for window in Desktop(backend="uia").windows():
+                try:
+                    title = window.window_text().strip()
+                    if title and (not fragment or fragment in title.casefold()):
+                        windows.append(window)
+                except Exception:
+                    pass
+            if not windows:
+                raise FileNotFoundError("Nie znaleziono widocznego okna.")
+            window = windows[0]
+            elements = []
+            for control in window.descendants():
+                try:
+                    info = control.element_info
+                    if not info.is_visible() or not info.is_enabled():
+                        continue
+                    name = (info.name or "").strip()
+                    control_type = (info.control_type or "").strip()
+                    automation_id = (info.automation_id or "").strip()
+                    if not (name or automation_id):
+                        continue
+                    elements.append({
+                        "name": name[:180],
+                        "type": control_type[:60],
+                        "automation_id": automation_id[:100],
+                        "rectangle": str(info.rectangle),
+                    })
+                    if len(elements) >= 160:
+                        break
+                except Exception:
+                    continue
+            return {"result": json.dumps({"window": window.window_text(), "controls": elements}, ensure_ascii=False)}
+        if name == "uia_click":
+            self._require_control()
+            from pywinauto import Desktop
+            window_title = str(args.get("window_title", "")).casefold().strip()
+            control_name = str(args.get("control_name", "")).strip()
+            control_type = str(args.get("control_type", "")).strip().casefold()
+            if not window_title or not control_name:
+                raise ValueError("Wskaż okno i nazwę kontrolki.")
+            target_window = None
+            for window in Desktop(backend="uia").windows():
+                try:
+                    if window_title in window.window_text().casefold():
+                        target_window = window
+                        break
+                except Exception:
+                    continue
+            if target_window is None:
+                raise FileNotFoundError("Nie znaleziono wskazanego okna.")
+            target = None
+            for control in target_window.descendants():
+                try:
+                    info = control.element_info
+                    if (control_name.casefold() in (info.name or "").casefold() or
+                        control_name.casefold() == (info.automation_id or "").casefold()):
+                        if control_type and control_type != (info.control_type or "").casefold():
+                            continue
+                        target = control
+                        break
+                except Exception:
+                    continue
+            if target is None:
+                raise FileNotFoundError("Nie znaleziono kontrolki „" + control_name + "”.")
+            label = (target.element_info.name or control_name).strip()
+            danger_terms = ("buy", "purchase", "delete", "remove", "send", "submit", "pay", "payment", "install", "confirm", "purchase", "kup", "usuń", "wyślij", "płat", "instal", "zatwierd")
+            if any(term in label.casefold() for term in danger_terms):
+                if not self._confirm("Potwierdź ważną akcję", f"JARVIS chce kliknąć „{label}” w oknie „{target_window.window_text()}”. Czy potwierdzasz?"):
+                    return {"result": "Użytkownik anulował kliknięcie kontrolki."}
+            try:
+                target.invoke()
+            except Exception:
+                target.click_input()
+            return {"result": "Kliknięto kontrolkę „" + label + "”."}
+        if name == "uia_set_value":
+            self._require_control()
+            from pywinauto import Desktop
+            window_title = str(args.get("window_title", "")).casefold().strip()
+            control_name = str(args.get("control_name", "")).strip()
+            value = str(args.get("value", ""))
+            if not window_title or not control_name:
+                raise ValueError("Wskaż okno i pole.")
+            if len(value) > 4000:
+                raise ValueError("Tekst przekracza limit 4000 znaków.")
+            if any(term in control_name.casefold() for term in ("password", "hasło", "haslo", "pin", "card", "karta", "cvv", "token")):
+                raise PermissionError("Pola haseł, PIN-ów, tokenów i kart są zablokowane.")
+            target_window = None
+            for window in Desktop(backend="uia").windows():
+                try:
+                    if window_title in window.window_text().casefold():
+                        target_window = window
+                        break
+                except Exception:
+                    continue
+            if target_window is None:
+                raise FileNotFoundError("Nie znaleziono wskazanego okna.")
+            target = None
+            for control in target_window.descendants():
+                try:
+                    info = control.element_info
+                    if control_name.casefold() in (info.name or "").casefold() or control_name.casefold() == (info.automation_id or "").casefold():
+                        target = control
+                        break
+                except Exception:
+                    continue
+            if target is None:
+                raise FileNotFoundError("Nie znaleziono wskazanego pola.")
+            try:
+                target.set_edit_text(value)
+            except Exception:
+                target.set_value(value)
+            return {"result": "Wpisano tekst do pola „" + control_name + "”."}
+        if name == "window_action":
+            self._require_control()
+            from pywinauto import Desktop
+            window_title = str(args.get("window_title", "")).casefold().strip()
+            action = str(args.get("action", "")).casefold()
+            target = None
+            for window in Desktop(backend="uia").windows():
+                try:
+                    if window_title in window.window_text().casefold():
+                        target = window
+                        break
+                except Exception:
+                    continue
+            if target is None:
+                raise FileNotFoundError("Nie znaleziono wskazanego okna.")
+            if action == "close":
+                if not self._confirm("Zamknąć okno?", f"JARVIS chce zamknąć okno „{target.window_text()}”. Niezapisane zmiany mogą zostać utracone. Czy potwierdzasz?"):
+                    return {"result": "Użytkownik anulował zamykanie okna."}
+                target.close()
+            elif action == "minimize":
+                target.minimize()
+            elif action == "maximize":
+                target.maximize()
+            elif action == "restore":
+                target.restore()
+            else:
+                raise ValueError("Nieznana akcja okna.")
+            return {"result": "Wykonałem akcję „" + action + "” na oknie „" + target.window_text() + "”."}
         if name == "computer_status":
             import psutil
             process = psutil.Process(os.getpid())
