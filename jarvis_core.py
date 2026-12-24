@@ -53,6 +53,9 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "list_windows", "description": "Pokaż nazwy widocznych okien Windows, aby można było wskazać aktywne okno.", "parameters": _schema({})},
         {"name": "focus_window", "description": "Ustaw fokus na oknie po jego tytule. Wymaga aktywnej sesji sterowania.", "parameters": _schema({"title": {"type": S, "description": "Fragment tytułu okna"}}, ["title"])},
         {"name": "open_windows_settings", "description": "Otwórz określoną sekcję Ustawień Windows.", "parameters": _schema({"section": {"type": E, "enum": ["display", "sound", "network", "bluetooth", "apps", "update", "privacy", "system", "storage"], "description": "Sekcja ustawień"}}, ["section"])},
+        {"name": "open_folder", "description": "Otwórz folder użytkownika w Eksploratorze Windows. Nie wysyła zawartości folderu do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz profilu użytkownika"}}, ["path"])},
+        {"name": "create_directory", "description": "Utwórz folder w profilu użytkownika. Zawsze wymaga potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka nowego folderu w profilu użytkownika"}}, ["path"])},
+        {"name": "copy_file", "description": "Skopiuj plik wewnątrz katalogów użytkownika. Wymaga potwierdzenia, nie nadpisuje istniejących plików.", "parameters": _schema({"source": {"type": S, "description": "Ścieżka źródłowa"}, "destination": {"type": S, "description": "Ścieżka kopii"}}, ["source", "destination"])},
         {"name": "list_directory", "description": "Pokaż zawartość folderu użytkownika. Zawsze wymaga osobnego potwierdzenia, bo lista nazw plików jest wysyłana do API.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka folderu wewnątrz katalogów użytkownika"}}, ["path"])},
         {"name": "read_text_file", "description": "Przeczytaj plik tekstowy użytkownika i przekaż jego treść do rozmowy. Zawsze wymaga osobnego potwierdzenia. Nie używaj do haseł ani plików konfiguracyjnych z sekretami.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka pliku użytkownika"}}, ["path"])},
         {"name": "create_text_file", "description": "Utwórz plik tekstowy w katalogu użytkownika. Zawsze pokaż użytkownikowi potwierdzenie zapisu; nadpisanie istniejącego pliku wymaga osobnego potwierdzenia.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka nowego pliku w katalogu użytkownika"}, "content": {"type": S, "description": "Treść pliku"}}, ["path", "content"])},
@@ -60,6 +63,7 @@ def function_declarations() -> list[dict[str, Any]]:
         {"name": "delete_file", "description": "Przenieś plik do Kosza, nigdy nie kasuj trwale. Wymaga osobnego potwierdzenia użytkownika.", "parameters": _schema({"path": {"type": S, "description": "Ścieżka pliku wewnątrz folderów użytkownika"}}, ["path"])},
         {"name": "search_local_files", "description": "Znajdź pliki w folderach użytkownika po nazwie. Przed wysłaniem listy wyników zapytaj o zgodę.", "parameters": _schema({"query": {"type": S, "description": "Fragment nazwy pliku"}, "folder": {"type": S, "description": "Opcjonalny folder startowy, domyślnie Dokumenty"}}, ["query"])},
         {"name": "mouse_move", "description": "Przesuń kursor. Wymaga aktywnej sesji sterowania komputerem.", "parameters": _schema({"x": {"type": I, "description": "Pozycja X"}, "y": {"type": I, "description": "Pozycja Y"}}, ["x", "y"])},
+        {"name": "mouse_drag", "description": "Przeciągnij element z punktu A do B, np. plik w Eksploratorze lub element interfejsu. Wymaga aktywnej sesji sterowania i osobnego potwierdzenia.", "parameters": _schema({"from_x": {"type": I, "description": "Pozycja początkowa X"}, "from_y": {"type": I, "description": "Pozycja początkowa Y"}, "to_x": {"type": I, "description": "Pozycja końcowa X"}, "to_y": {"type": I, "description": "Pozycja końcowa Y"}, "target_hint": {"type": S, "description": "Co jest przeciągane"}}, ["from_x", "from_y", "to_x", "to_y", "target_hint"])},
         {"name": "mouse_click", "description": "Kliknij wskazane miejsce na ekranie. Wymaga aktywnej sesji sterowania. Działania wrażliwe wymagają dodatkowego potwierdzenia.", "parameters": _schema({"x": {"type": I, "description": "Pozycja X"}, "y": {"type": I, "description": "Pozycja Y"}, "button": {"type": E, "enum": ["left", "right", "middle"], "description": "Przycisk myszy"}, "target_hint": {"type": S, "description": "Co znajduje się pod kursorem, jeśli wiadomo"}}, ["x", "y"])},
         {"name": "type_text", "description": "Wpisz tekst do aktywnego pola. Wymaga aktywnej sesji sterowania. Nigdy nie wpisuj haseł, kodów logowania ani danych płatniczych.", "parameters": _schema({"text": {"type": S, "description": "Tekst do wpisania"}, "target_hint": {"type": S, "description": "Rodzaj pola docelowego, jeśli wiadomo"}}, ["text"])},
         {"name": "press_keys", "description": "Wyślij skrót klawiaturowy z dozwolonej listy klawiszy. Wymaga aktywnej sesji sterowania.", "parameters": _schema({"keys": {"type": "ARRAY", "items": {"type": S}, "description": "Lista klawiszy np. ['ctrl','l']"}}, ["keys"])},
@@ -546,6 +550,35 @@ class JarvisTools:
                 raise ValueError("Nieznana sekcja ustawień.")
             os.startfile(target)
             return {"result": "Otworzyłem Ustawienia Windows: " + str(args["section"])}
+        if name == "open_folder":
+            path = self._safe_user_path(str(args.get("path", "")))
+            if not path.is_dir():
+                raise NotADirectoryError(str(path))
+            os.startfile(str(path))
+            return {"result": "Otworzyłem folder w Eksploratorze: " + str(path)}
+        if name == "create_directory":
+            path = self._safe_user_path(str(args.get("path", "")))
+            if path.exists():
+                raise FileExistsError("Taki plik lub folder już istnieje.")
+            if not self._confirm("Utworzyć folder?", f"JARVIS chce utworzyć folder:\n{path}\n\nCzy potwierdzasz?"):
+                return {"result": "Użytkownik anulował utworzenie folderu."}
+            path.mkdir(parents=True, exist_ok=False)
+            return {"result": "Utworzyłem folder: " + str(path)}
+        if name == "copy_file":
+            import shutil
+            source = self._safe_user_path(str(args.get("source", "")))
+            destination = self._safe_user_path(str(args.get("destination", "")))
+            if not source.is_file():
+                raise FileNotFoundError(str(source))
+            if destination.exists():
+                raise FileExistsError("Plik docelowy już istnieje. Nie nadpisuję go.")
+            if source.stat().st_size > 250_000_000:
+                raise ValueError("Plik jest zbyt duży do kopiowania przez agenta (limit 250 MB).")
+            if not self._confirm("Potwierdź kopiowanie pliku", f"Skopiować:\n{source}\n\ndo:\n{destination}?"):
+                return {"result": "Użytkownik anulował kopiowanie."}
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+            return {"result": "Skopiowałem plik do: " + str(destination)}
         if name == "list_directory":
             path = self._safe_user_path(str(args.get("path", "")))
             if not path.is_dir():
@@ -632,6 +665,22 @@ class JarvisTools:
                 raise ValueError("Współrzędne poza ekranem.")
             pyautogui.moveTo(x, y, duration=0.12)
             return {"result": f"Przesunąłem kursor na {x}, {y}."}
+        if name == "mouse_drag":
+            self._require_control()
+            import pyautogui
+            fx, fy = int(args.get("from_x", 0)), int(args.get("from_y", 0))
+            tx, ty = int(args.get("to_x", 0)), int(args.get("to_y", 0))
+            width, height = pyautogui.size()
+            if not all(0 <= v < limit for v, limit in ((fx, width), (tx, width), (fy, height), (ty, height))):
+                raise ValueError("Współrzędne przeciągania są poza ekranem.")
+            hint = str(args.get("target_hint", "")).strip()
+            if not hint:
+                raise ValueError("Muszę wiedzieć, co przeciągam.")
+            if not self._confirm("Potwierdź przeciągnięcie", f"JARVIS chce przeciągnąć „{hint}” z ({fx},{fy}) do ({tx},{ty}). Może to przenieść lub zmienić element. Czy potwierdzasz?"):
+                return {"result": "Użytkownik anulował przeciągnięcie."}
+            pyautogui.moveTo(fx, fy, duration=0.15)
+            pyautogui.dragTo(tx, ty, duration=0.35, button="left")
+            return {"result": "Przeciągnąłem element: " + hint}
         if name == "mouse_click":
             self._require_control()
             import pyautogui
