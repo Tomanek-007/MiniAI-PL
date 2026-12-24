@@ -377,6 +377,10 @@ class JarvisTools:
             )
             if approved:
                 self.grant_control(15)
+                try:
+                    self.app.root.after(0, self.app.on_control_granted)
+                except Exception:
+                    pass
             else:
                 raise PermissionError("Użytkownik nie zezwolił na sesję sterowania myszą i klawiaturą.")
 
