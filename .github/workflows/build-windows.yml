@@ -2,6 +2,9 @@ name: Buduj MiniAI PL EXE
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-windows.yml"
 
 permissions:
   contents: read
