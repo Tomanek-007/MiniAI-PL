@@ -141,83 +141,123 @@ class SearchParser(HTMLParser):
             self.in_bing = False
             self.current = None
 
+def parse_bing_rss(page):
+    """Parse Bing RSS without relying on fragile presentation HTML."""
+    root = ET.fromstring(page)
+    results = []
+    for item in root.iter():
+        if item.tag.split("}")[-1].lower() != "item":
+            continue
+        fields = {}
+        for child in list(item):
+            fields[child.tag.split("}")[-1].lower()] = (child.text or "").strip()
+        title = html.unescape(fields.get("title", "")).strip()
+        url = html.unescape(fields.get("link", "")).strip()
+        snippet = html.unescape(fields.get("description", "")).strip()
+        if title and url.startswith(("http://", "https://")):
+            results.append({"title": title, "url": url, "snippet": re.sub(r"<[^>]+>", "", snippet)[:420]})
+        if len(results) >= 5:
+            break
+    return results
+
+def parse_search_html(page):
+    parser = SearchParser()
+    parser.feed(page)
+    results = []
+    seen = set()
+    for item in parser.items:
+        title = html.unescape(re.sub(r"\s+", " ", item.get("title", ""))).strip()
+        link = html.unescape(item.get("url", "")).strip()
+        snippet = html.unescape(re.sub(r"\s+", " ", item.get("snippet", ""))).strip()
+        parsed = urllib.parse.urlparse(link)
+        if "duckduckgo.com" in parsed.netloc:
+            link = urllib.parse.parse_qs(parsed.query).get("uddg", [link])[0]
+        if link.startswith("//"):
+            link = "https:" + link
+        if not link.startswith(("http://", "https://")) or not title or link in seen:
+            continue
+        seen.add(link)
+        results.append({"title": title, "url": link, "snippet": snippet[:420]})
+        if len(results) >= 5:
+            break
+    return results
+
 def search_web(query):
     query = query.strip()
     if not query:
         raise ValueError("Nie podano, czego mam szukać.")
     encoded = urllib.parse.urlencode({"q": query})
     endpoints = [
-        ("https://html.duckduckgo.com/html/?" + encoded, "duckduckgo.com"),
-        ("https://lite.duckduckgo.com/lite/?" + encoded, "lite.duckduckgo.com"),
-        ("https://www.bing.com/search?" + encoded, "www.bing.com"),
+        ("https://www.bing.com/search?format=rss&" + encoded, "Bing RSS", "rss"),
+        ("https://html.duckduckgo.com/html/?" + encoded, "DuckDuckGo", "html"),
+        ("https://lite.duckduckgo.com/lite/?" + encoded, "DuckDuckGo Lite", "html"),
     ]
     errors = []
-    for url, host in endpoints:
+    for url, provider, mode in endpoints:
         request = urllib.request.Request(
             url,
             headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
-                "Accept": "text/html,application/xhtml+xml",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+                "Accept": "application/rss+xml, application/xml, text/html;q=0.9, */*;q=0.8",
                 "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.7",
+                "Cache-Control": "no-cache",
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=14) as response:
-                page = response.read(1800000).decode("utf-8", errors="replace")
-            parser = SearchParser()
-            parser.feed(page)
-            found = []
-            seen = set()
-            for item in parser.items:
-                title = html.unescape(re.sub(r"\s+", " ", item.get("title", ""))).strip()
-                link = html.unescape(item.get("url", "")).strip()
-                snippet = html.unescape(re.sub(r"\s+", " ", item.get("snippet", ""))).strip()
-                parsed = urllib.parse.urlparse(link)
-                if "duckduckgo.com" in parsed.netloc:
-                    link = urllib.parse.parse_qs(parsed.query).get("uddg", [link])[0]
-                if link.startswith("//"):
-                    link = "https:" + link
-                if not link.startswith(("http://", "https://")) or not title:
-                    continue
-                if link in seen:
-                    continue
-                seen.add(link)
-                found.append({"title": title, "url": link, "snippet": snippet[:420]})
-                if len(found) >= 5:
-                    break
+            with urllib.request.urlopen(request, timeout=18) as response:
+                page = response.read(2_000_000).decode("utf-8", errors="replace")
+            found = parse_bing_rss(page) if mode == "rss" else parse_search_html(page)
             if found:
                 return found
-            errors.append(host + ": brak rozpoznanych wyników")
+            errors.append(provider + ": odpowiedź bez czytelnych wyników")
         except Exception as exc:
-            errors.append(host + ": " + str(exc)[:180])
+            errors.append(provider + ": " + str(exc)[:140])
     raise RuntimeError(
-        "Nie udało się pobrać wyników z żadnej wyszukiwarki. Sprawdź połączenie internetowe "
-        "lub spróbuj ponownie. Szczegóły: " + " | ".join(errors)
+        "Wyszukiwarki odrzuciły automatyczne pobranie wyników. Otwórz wyszukiwanie w przeglądarce "
+        "albo spróbuj ponownie. Szczegóły: " + " | ".join(errors)
     )
 
 def should_search_web(prompt):
     query = norm(prompt).strip()
     if query.startswith("/szukaj"):
         return True
-    explicit = (
-        r"\b(wyszukaj|przeszukaj|poszukaj)\b",
-        r"\b(znajdz|sprawdz)\b.{0,70}\b(internet|internecie|sieci|necie|google|aktualn|zrodla|informacje|wiadomosci|cene|ceny|koszt|opinie|recenzje|oferty)\b",
-        r"\b(czy mozesz|mozesz)\b.{0,40}\b(wyszukac|poszukac|znalezc)\b",
+    patterns = (
+        r"\b(wyszukaj|przeszukaj|poszukaj|znajdz mi|znajdz w sieci|sprawdz w internecie)\b",
+        r"\b(pogoda|prognoza pogody|kurs walut|kurs euro|kurs dolara|bitcoin|cena bitcoina|gielda|ceny akcji)\b",
         r"\b(co nowego|najnowsze wiadomosci|wiadomosci z dzis|news|z ostatniej chwili)\b",
-        r"\b(pogoda|kurs walut|kurs euro|kurs dolara|cena bitcoina|bitcoin|giełda|gielda|ile kosztuje|kosztuje|aktualne ceny|ceny akcji)\b",
         r"\b(dzis|dzisiaj|jutro|wczoraj|teraz|obecnie|aktualnie|najnowsz\w*|aktualn\w*|w tym tygodniu|w tym miesiacu|w tym roku)\b",
         r"\b(prezydent|premier|minister|prezes|dyrektor generalny|ceo)\b",
-        r"\b(wyniki meczu|wynik meczu|tabela ligowa|rozkład jazdy|rozklad jazdy|godziny otwarcia)\b",
+        r"\b(wyniki meczu|wynik meczu|tabela ligowa|rozklad jazdy|godziny otwarcia)\b",
+        r"\b(ile kosztuje|aktualna cena|aktualne ceny|ceny w sklepach|opinie o produkcie|recenzje)\b",
+        r"\b(jakie sa dzis|jaki jest dzis|co dzieje sie|co sie dzieje)\b",
     )
-    return any(re.search(pattern, query) for pattern in explicit)
+    return any(re.search(pattern, query) for pattern in patterns)
+
+ACTION_PHRASE_RE = re.compile(
+    r"\b(?:otworz|uruchom|odpal|wlacz|wejdz na|przejdz na)\s+(?:mi\s+)?/?"
+    r"(?:notatnik|kalkulator|paint|menedzer zadan|eksplorator(?: plikow)?|"
+    r"google|youtube|wikipedia|github|gmail|ustawienia|pulpit|dokumenty|pobrane|obrazy|muzyke|"
+    r"losowa muzyke|random music|https?://[^\s,;]+|www\.[^\s,;]+)\b",
+    re.IGNORECASE,
+)
+
+def extract_pc_actions(prompt):
+    return [match.group(0).strip() for match in ACTION_PHRASE_RE.finditer(norm(prompt))]
 
 def search_query_from_prompt(prompt):
     query = prompt.strip()
     if norm(query).startswith("/szukaj"):
-        return query[len("/szukaj"):].strip()
-    query = re.sub(r"(?i)\b(prosze|proszę|wyszukaj|przeszukaj|poszukaj|sprawdz|sprawdź)\b", " ", query)
-    query = re.sub(r"(?i)\b(w internecie|w internet|w sieci|online|w necie)\b", " ", query)
-    return re.sub(r"\s+", " ", query).strip(" ,?.!")
+        query = query[len("/szukaj"):].strip()
+    query = re.sub(
+        r"(?i)\b(?:hej\s+mini(?:\s+ai)?|mini\s+ai|prosz[eę]|wyszukaj|przeszukaj|poszukaj|"
+        r"znajdz(?:\s+mi)?|sprawdz|czy\s+mozesz)\b",
+        " ",
+        query,
+    )
+    query = re.sub(r"(?i)\b(?:w\s+internecie|w\s+internet|w\s+sieci|online|w\s+necie)\b", " ", query)
+    query = ACTION_PHRASE_RE.sub(" ", query)
+    query = re.sub(r"\s+", " ", query).strip(" ,?.!;:")
+    return query
 
 APPS = {
     "notatnik": ["notepad.exe"],
