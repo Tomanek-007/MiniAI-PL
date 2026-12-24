@@ -331,7 +331,7 @@ class JarvisApp:
         self.root.geometry("1440x900")
         self.root.minsize(1100, 720)
         self.root.configure(bg=BG)
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.protocol("WM_DELETE_WINDOW", self.hide_to_background)
 
         self.speaker = PiperSpeaker()
         self.listener: WakeListener | None = None
@@ -438,7 +438,8 @@ class JarvisApp:
                  font=(FONT, 8), justify="left").pack(anchor="w", padx=14, pady=(0, 8))
         self.control_button = self._button(control_card, "ZEZWÓL NA 15 MIN", self.toggle_control, primary=True)
         self.control_button.pack(fill="x", padx=12, pady=(0, 12))
-        tk.Label(left, text="LOCAL WAKE WORD  •  PRIVATE AUDIO", bg=BG, fg="#4D788E", font=(FONT, 7, "bold")).pack(side="bottom", anchor="w", pady=6)
+        self._button(left, "ZAKOŃCZ JARVIS", self.confirm_exit).pack(side="bottom", fill="x", pady=(0, 8))
+        tk.Label(left, text="X = MINIMALIZUJ  •  LOCAL WAKE WORD", bg=BG, fg="#4D788E", font=(FONT, 7, "bold")).pack(side="bottom", anchor="w", pady=6)
 
         center = tk.Frame(body, bg=BG)
         center.grid(row=0, column=1, sticky="nsew", padx=(0, 12))
@@ -1023,6 +1024,21 @@ class JarvisApp:
         self.chat_text.insert("end", message + "\n\n", "body")
         self.chat_text.configure(state="disabled")
         self.chat_text.see("end")
+
+    def hide_to_background(self):
+        if self._closing:
+            return
+        self.root.iconify()
+        self.status_text.set("JARVIS DZIAŁA W TLE")
+        self.header_pill.configure(text="● JARVIS ACTIVE IN BACKGROUND")
+
+    def confirm_exit(self):
+        if messagebox.askyesno(
+            "Zakończyć JARVIS?",
+            "Zatrzymam nasłuch hasła Jarvis, głos i wszystkie sesje sterowania. Czy na pewno zakończyć program?",
+            parent=self.root,
+        ):
+            self.close()
 
     def close(self):
         self._closing = True
