@@ -68,7 +68,7 @@ jobs:
           if (!(Test-Path JARVIS_KEYRING_TEST_OK.txt)) { throw "Windows Credential Manager test failed." }
           Remove-Item JARVIS_KEYRING_TEST_OK.txt -Force
 
-      - name: Test male Polish TTS
+      - name: Test Polish speech fallback (Piper); verify Phonon runtime import
         shell: pwsh
         run: |
           python main.py --voice-test
