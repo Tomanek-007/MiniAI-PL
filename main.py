@@ -946,15 +946,56 @@ class JarvisApp:
         self.root.destroy()
 
 def self_test():
-    from jarvis_core import function_declarations
+    from jarvis_core import (
+        GeminiClient, function_declarations, _parse_ddg, _validate_public_url
+    )
     declarations = function_declarations()
     names = {item["name"] for item in declarations}
-    required = {"web_search", "open_app", "mouse_click", "type_text", "capture_screen", "read_text_file", "create_text_file", "install_app"}
+    required = {
+        "web_search", "read_webpage", "open_app", "browser_action",
+        "mouse_move", "mouse_click", "type_text", "capture_screen",
+        "read_text_file", "create_text_file", "move_file", "delete_file",
+        "install_app", "list_windows", "focus_window",
+    }
     assert required.issubset(names)
     assert API_MODEL == "gemini-3.8-flash"
     assert _normal("JARVIS") == "jarvis"
     assert re.search(r"\b(jarvis|jarwis)\b", _normal("Jarvis"))
-    assert len(declarations) >= 16
+    assert len(declarations) >= 20
+
+    parsed = _parse_ddg(
+        '<a class="result__a" href="https://example.com/a">Wynik <b>pierwszy</b></a>'
+        '<div class="result__snippet">Opis <b>strony</b></div>'
+    )
+    assert parsed and parsed[0]["url"] == "https://example.com/a"
+    assert "pierwszy" in parsed[0]["title"]
+
+    try:
+        _validate_public_url("http://127.0.0.1/private")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Private URL must be blocked")
+
+    class FakeTools:
+        def execute(self, name, args):
+            assert name == "web_search"
+            assert args["query"] == "test jarvis"
+            return {"result": '[{"title":"Test","url":"https://example.com"}]'}
+
+    fake_responses = [
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"functionCall": {"name": "web_search", "args": {"query": "test jarvis"}}}
+        ]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"text": "Znalazłem wynik testowy."}
+        ]}}]},
+    ]
+    client = GeminiClient("test-key")
+    client._post = lambda _body: fake_responses.pop(0)
+    answer = client.chat("Wyszukaj test jarvis", FakeTools())
+    assert answer == "Znalazłem wynik testowy."
+    assert not fake_responses
     print("JARVIS_SELF_TEST_OK")
 
 def voice_test():
