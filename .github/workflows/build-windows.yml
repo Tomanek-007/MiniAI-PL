@@ -3,7 +3,11 @@ name: Buduj MiniAI PL EXE
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
+      - "main.py"
+      - "data/**"
+      - "requirements.txt"
       - ".github/workflows/build-windows.yml"
 
 permissions:
@@ -21,7 +25,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
 
       - name: Przygotuj kompilator MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -47,17 +50,33 @@ jobs:
           New-Item -ItemType Directory -Force models | Out-Null
           python -c "from huggingface_hub import hf_hub_download; import shutil; p=hf_hub_download(repo_id='bartowski/Qwen2.5-0.5B-Instruct-GGUF', filename='Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'); shutil.copy2(p, 'models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf')"
 
+      - name: Sprawdź kod i bazę wiedzy
+        shell: pwsh
+        run: |
+          python -m py_compile main.py
+          python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 30; print('Baza wiedzy:', len(d), 'wpisów')"
+
       - name: Zbuduj aplikację EXE
         shell: pwsh
         run: |
           python -m PyInstaller --noconfirm --clean --onedir --windowed --name MiniAI_PL --collect-all llama_cpp --add-data "data;data" main.py
           New-Item -ItemType Directory -Force dist/MiniAI_PL/models | Out-Null
           Copy-Item models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf dist/MiniAI_PL/models/
-          Compress-Archive -Path dist/MiniAI_PL -DestinationPath MiniAI_PL_GOTOWY.zip -Force
+          @'
+          MiniAI PL — instrukcja
+          1. Rozpakuj cały folder.
+          2. Uruchom MiniAI_PL.exe.
+          3. Zwykły czat działa offline.
+          4. Wpisz /szukaj fraza, aby skorzystać z internetu.
+          Nie przenoś samego EXE poza folder.
+          '@ | Set-Content -Encoding UTF8 dist/MiniAI_PL/URUCHOM.txt
+          if (!(Test-Path dist/MiniAI_PL/MiniAI_PL.exe)) { throw "Nie znaleziono EXE po kompilacji." }
+          if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu w gotowym folderze." }
 
-      - name: Udostępnij gotowy program
+      - name: Udostępnij kompletny folder (bez ZIP-a w ZIP-ie)
         uses: actions/upload-artifact@v4
         with:
-          name: MiniAI_PL_GOTOWY_WINDOWS
-          path: MiniAI_PL_GOTOWY.zip
+          name: MiniAI_PL_WINDOWS
+          path: dist/MiniAI_PL/**
+          if-no-files-found: error
           retention-days: 14
