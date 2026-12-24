@@ -1,0 +1,437 @@
+[
+  {
+    "title": "Python — podstawy",
+    "tags": [
+      "python",
+      "programowanie",
+      "kod",
+      "język"
+    ],
+    "content": "Python to wysokopoziomowy język programowania. Zmienne nie wymagają deklarowania typu. Przykład: imie = 'Ala'; print(imie). Wcięcia określają bloki kodu."
+  },
+  {
+    "title": "Python — pętle",
+    "tags": [
+      "python",
+      "for",
+      "while",
+      "petle"
+    ],
+    "content": "Pętla for przechodzi po elementach kolekcji lub zakresie: for i in range(5): print(i). Pętla while działa, dopóki warunek jest prawdziwy. Zadbaj o zmianę warunku, aby uniknąć nieskończonej pętli."
+  },
+  {
+    "title": "Python — funkcje",
+    "tags": [
+      "python",
+      "def",
+      "funkcja",
+      "argumenty"
+    ],
+    "content": "Funkcję definiuje się słowem def. Przykład: def dodaj(a, b): return a + b. Parametry przekazują dane do funkcji, a return zwraca wynik."
+  },
+  {
+    "title": "Python — listy i słowniki",
+    "tags": [
+      "python",
+      "lista",
+      "list",
+      "dict",
+      "slownik"
+    ],
+    "content": "Lista przechowuje uporządkowane elementy i pozwala je zmieniać, np. liczby = [1, 2, 3]. Słownik przechowuje pary klucz-wartość, np. osoba = {'imie': 'Ala'}."
+  },
+  {
+    "title": "Python — wyjątki",
+    "tags": [
+      "python",
+      "try",
+      "except",
+      "blad",
+      "wyjatek"
+    ],
+    "content": "Obsługa wyjątków pozwala reagować na błędy: try: x = int(tekst) except ValueError: print('Niepoprawna liczba'). Łapiaj konkretne wyjątki, nie ukrywaj wszystkich błędów pustym except."
+  },
+  {
+    "title": "Python — instalacja pakietów",
+    "tags": [
+      "python",
+      "pip",
+      "pakiety",
+      "biblioteki"
+    ],
+    "content": "Pakiety Pythona instaluje się zwykle poleceniem python -m pip install nazwa_pakietu. Warto używać środowisk wirtualnych: python -m venv .venv."
+  },
+  {
+    "title": "HTML — struktura strony",
+    "tags": [
+      "html",
+      "strona",
+      "internet",
+      "web"
+    ],
+    "content": "HTML opisuje strukturę strony. Podstawowe elementy to html, head, title, body, nagłówki h1-h6, akapity p, linki a i obrazy img. HTML nie jest językiem programowania."
+  },
+  {
+    "title": "CSS — wygląd strony",
+    "tags": [
+      "css",
+      "html",
+      "styl",
+      "web"
+    ],
+    "content": "CSS opisuje wygląd dokumentu HTML: kolory, odstępy, rozmiary, układ i responsywność. Reguła ma selektor i deklaracje, np. p { color: navy; }."
+  },
+  {
+    "title": "JavaScript — podstawy",
+    "tags": [
+      "javascript",
+      "js",
+      "programowanie",
+      "web"
+    ],
+    "content": "JavaScript dodaje interakcje na stronach i działa także poza przeglądarką. Zmienne można deklarować przez const i let. Funkcje, zdarzenia i DOM są podstawowymi elementami pracy w przeglądarce."
+  },
+  {
+    "title": "SQL — podstawy",
+    "tags": [
+      "sql",
+      "baza",
+      "dane",
+      "select",
+      "programowanie"
+    ],
+    "content": "SQL służy do pracy z relacyjnymi bazami danych. SELECT odczytuje dane, INSERT dodaje wiersze, UPDATE modyfikuje, DELETE usuwa. Używaj WHERE, aby ograniczyć zakres zmian."
+  },
+  {
+    "title": "JSON — format danych",
+    "tags": [
+      "json",
+      "dane",
+      "api",
+      "plik"
+    ],
+    "content": "JSON to tekstowy format wymiany danych. Obsługuje obiekty, tablice, ciągi znaków, liczby, wartości logiczne i null. Klucze i ciągi znaków zapisuje się w podwójnych cudzysłowach."
+  },
+  {
+    "title": "Git — podstawowe polecenia",
+    "tags": [
+      "git",
+      "github",
+      "wersje",
+      "programowanie"
+    ],
+    "content": "git status pokazuje stan zmian, git add dodaje pliki do poczekalni, git commit zapisuje migawkę, git push wysyła commity na serwer, a git pull pobiera i scala zmiany."
+  },
+  {
+    "title": "HTTP — podstawy",
+    "tags": [
+      "http",
+      "internet",
+      "sieć",
+      "web"
+    ],
+    "content": "HTTP jest protokołem komunikacji klient-serwer. GET zwykle pobiera dane, POST wysyła dane do przetworzenia, PUT zastępuje zasób, PATCH modyfikuje część, DELETE usuwa. HTTPS szyfruje połączenie TLS."
+  },
+  {
+    "title": "DNS — domeny",
+    "tags": [
+      "dns",
+      "internet",
+      "domena",
+      "sieć"
+    ],
+    "content": "DNS tłumaczy nazwy domenowe, takie jak example.com, na adresy IP. Awaria DNS może uniemożliwić otwieranie stron po nazwie, mimo że samo połączenie sieciowe działa."
+  },
+  {
+    "title": "Adres IP",
+    "tags": [
+      "ip",
+      "internet",
+      "sieć",
+      "router"
+    ],
+    "content": "Adres IP identyfikuje interfejs w sieci. IPv4 ma 32 bity, zwykle zapisane w czterech liczbach dziesiętnych, a IPv6 ma 128 bitów. Adres prywatny nie musi być osiągalny bezpośrednio z internetu."
+  },
+  {
+    "title": "Bezpieczeństwo haseł",
+    "tags": [
+      "haslo",
+      "bezpieczeństwo",
+      "cyberbezpieczenstwo",
+      "konto"
+    ],
+    "content": "Używaj długich, unikalnych haseł dla każdego serwisu i menedżera haseł. Włącz uwierzytelnianie wieloskładnikowe. Nie udostępniaj kodów jednorazowych ani linków odzyskiwania."
+  },
+  {
+    "title": "Kopie zapasowe",
+    "tags": [
+      "backup",
+      "kopia",
+      "dane",
+      "bezpieczenstwo"
+    ],
+    "content": "Kopia zapasowa powinna być oddzielona od urządzenia głównego. Dobra praktyka 3-2-1 oznacza trzy kopie danych, na dwóch rodzajach nośników, z jedną kopią poza lokalizacją. Testuj odtwarzanie."
+  },
+  {
+    "title": "RAM — pamięć operacyjna",
+    "tags": [
+      "ram",
+      "komputer",
+      "pamięć",
+      "sprzet"
+    ],
+    "content": "RAM przechowuje dane używane aktualnie przez programy. Po wyłączeniu komputera jej zawartość znika. Większa ilość RAM pomaga przy wielu otwartych aplikacjach i dużych projektach."
+  },
+  {
+    "title": "CPU — procesor",
+    "tags": [
+      "cpu",
+      "procesor",
+      "komputer",
+      "sprzet"
+    ],
+    "content": "CPU wykonuje instrukcje programów. Liczba rdzeni i wątków wpływa na równoległość pracy, ale wydajność zależy też od architektury, taktowania, pamięci podręcznej i chłodzenia."
+  },
+  {
+    "title": "GPU — karta graficzna",
+    "tags": [
+      "gpu",
+      "grafika",
+      "karta",
+      "komputer"
+    ],
+    "content": "GPU przetwarza wiele operacji równolegle. Jest użyteczne w grafice 3D, grach i obliczeniach macierzowych. Model językowy może działać na CPU, choć zwykle wolniej niż na odpowiednim GPU."
+  },
+  {
+    "title": "SSD i HDD",
+    "tags": [
+      "ssd",
+      "hdd",
+      "dysk",
+      "komputer"
+    ],
+    "content": "SSD używa pamięci flash i zwykle ma niższe opóźnienia niż HDD z talerzami magnetycznymi. HDD często oferuje tańsze przechowywanie dużych ilości danych. Regularnie wykonuj kopie zapasowe niezależnie od typu dysku."
+  },
+  {
+    "title": "System operacyjny",
+    "tags": [
+      "windows",
+      "linux",
+      "system",
+      "komputer"
+    ],
+    "content": "System operacyjny zarządza procesami, pamięcią, plikami, urządzeniami i uprawnieniami. Programy korzystają z usług systemu zamiast bezpośrednio zarządzać całym sprzętem."
+  },
+  {
+    "title": "Procenty — obliczanie",
+    "tags": [
+      "matematyka",
+      "procent",
+      "procenty",
+      "obliczenia"
+    ],
+    "content": "p procent z liczby x oblicza się jako x razy p podzielone przez 100. Przykład: 15% z 200 = 200 × 15 / 100 = 30. Zmiana procentowa to (nowa-wartość minus stara-wartość) / stara-wartość × 100%."
+  },
+  {
+    "title": "Ułamki — dodawanie",
+    "tags": [
+      "matematyka",
+      "ulamki",
+      "ułamek",
+      "dzielenie"
+    ],
+    "content": "Aby dodać ułamki o różnych mianownikach, sprowadź je do wspólnego mianownika. Przykład: 1/2 + 1/3 = 3/6 + 2/6 = 5/6."
+  },
+  {
+    "title": "Równanie liniowe",
+    "tags": [
+      "matematyka",
+      "równanie",
+      "algebra",
+      "x"
+    ],
+    "content": "Równanie ax+b=c, gdzie a jest różne od zera, ma rozwiązanie x=(c-b)/a. Wykonuj te same działania po obu stronach równania, aby zachować równość."
+  },
+  {
+    "title": "Pole prostokąta",
+    "tags": [
+      "matematyka",
+      "geometria",
+      "pole",
+      "prostokąt"
+    ],
+    "content": "Pole prostokąta oblicza się ze wzoru P=a×b, gdzie a i b są długościami sąsiednich boków. Obwód wynosi 2a+2b."
+  },
+  {
+    "title": "Twierdzenie Pitagorasa",
+    "tags": [
+      "matematyka",
+      "geometria",
+      "pitagoras",
+      "trójkąt"
+    ],
+    "content": "W trójkącie prostokątnym suma kwadratów przyprostokątnych równa się kwadratowi przeciwprostokątnej: a²+b²=c²."
+  },
+  {
+    "title": "Średnia arytmetyczna",
+    "tags": [
+      "matematyka",
+      "średnia",
+      "statystyka",
+      "dane"
+    ],
+    "content": "Średnia arytmetyczna to suma wszystkich wartości podzielona przez ich liczbę. Jest wrażliwa na wartości odstające; mediana bywa lepsza dla skośnych rozkładów."
+  },
+  {
+    "title": "Jednostki pamięci",
+    "tags": [
+      "bajt",
+      "bit",
+      "kb",
+      "mb",
+      "gb",
+      "informatyka"
+    ],
+    "content": "Bit to najmniejsza jednostka informacji. Bajt ma 8 bitów. W systemie dziesiętnym 1 kB to 1000 B, 1 MB to 1000 kB; w systemie binarnym używa się KiB, MiB i GiB, gdzie mnożnikiem jest 1024."
+  },
+  {
+    "title": "Algorytmy i złożoność",
+    "tags": [
+      "algorytm",
+      "programowanie",
+      "big o",
+      "złożoność"
+    ],
+    "content": "Algorytm to skończony opis kroków prowadzących do wyniku. Notacja O opisuje wzrost kosztu wraz z rozmiarem danych. O(n) rośnie liniowo, O(n log n) typowo występuje w wydajnym sortowaniu, a O(n²) może być kosztowne dla dużych danych."
+  },
+  {
+    "title": "Struktury danych — stos i kolejka",
+    "tags": [
+      "struktury danych",
+      "stos",
+      "kolejka",
+      "programowanie"
+    ],
+    "content": "Stos działa według LIFO: ostatni dodany element jest zdejmowany jako pierwszy. Kolejka działa według FIFO: pierwszy dodany element jest obsługiwany jako pierwszy."
+  },
+  {
+    "title": "Fotosynteza",
+    "tags": [
+      "biologia",
+      "rośliny",
+      "fotosynteza"
+    ],
+    "content": "Fotosynteza to proces, w którym rośliny, glony i niektóre bakterie wykorzystują energię światła do wytwarzania związków organicznych z dwutlenku węgla i wody. U roślin proces zachodzi głównie w chloroplastach."
+  },
+  {
+    "title": "Obieg wody",
+    "tags": [
+      "przyroda",
+      "woda",
+      "klimat",
+      "pogoda"
+    ],
+    "content": "Obieg wody obejmuje parowanie, transpirację, kondensację, opad, infiltrację i spływ. Woda nieustannie krąży między oceanami, atmosferą, lądem i organizmami."
+  },
+  {
+    "title": "Energia — zasada zachowania",
+    "tags": [
+      "fizyka",
+      "energia",
+      "mechanika"
+    ],
+    "content": "Zasada zachowania energii mówi, że w układzie izolowanym całkowita energia pozostaje stała. Może zmieniać postać, na przykład energia potencjalna może przechodzić w kinetyczną."
+  },
+  {
+    "title": "Prędkość, droga i czas",
+    "tags": [
+      "fizyka",
+      "prędkość",
+      "ruch",
+      "droga"
+    ],
+    "content": "Przy ruchu jednostajnym prędkość v=s/t, droga s=v×t, a czas t=s/v. Upewnij się, że jednostki są zgodne, np. kilometry i godziny."
+  },
+  {
+    "title": "Pisanie dobrego tekstu",
+    "tags": [
+      "pisanie",
+      "język polski",
+      "tekst",
+      "styl"
+    ],
+    "content": "Dobry tekst jasno określa cel i odbiorcę, zaczyna od głównej myśli, dzieli treść na logiczne akapity i usuwa zbędne powtórzenia. Sprawdź fakty, interpunkcję i spójność argumentów."
+  },
+  {
+    "title": "Uczenie się i powtórki",
+    "tags": [
+      "nauka",
+      "pamięć",
+      "szkoła",
+      "studia"
+    ],
+    "content": "Skuteczne uczenie się wspierają aktywne przypominanie, rozłożone w czasie powtórki i rozwiązywanie zadań. Krótkie testy z pamięci często pomagają bardziej niż wielokrotne bierne czytanie."
+  },
+  {
+    "title": "Rozwiązywanie problemów",
+    "tags": [
+      "problem",
+      "logika",
+      "analiza",
+      "plan"
+    ],
+    "content": "Zapisz cel, ograniczenia i znane dane. Podziel problem na mniejsze części, rozważ prosty przypadek, sprawdź wynik na przykładach i dopiero potem optymalizuj rozwiązanie."
+  },
+  {
+    "title": "Bazy danych relacyjne",
+    "tags": [
+      "baza danych",
+      "sql",
+      "tabele",
+      "relacje"
+    ],
+    "content": "Relacyjna baza danych przechowuje dane w tabelach. Klucz główny identyfikuje wiersz, a klucz obcy łączy tabele. Normalizacja ogranicza niepotrzebne powielanie danych."
+  },
+  {
+    "title": "Prywatność w internecie",
+    "tags": [
+      "prywatność",
+      "dane",
+      "internet",
+      "bezpieczeństwo"
+    ],
+    "content": "Udostępniaj w sieci tylko dane potrzebne do celu. Sprawdzaj uprawnienia aplikacji, korzystaj z aktualizacji, unikaj nieznanych załączników i kontroluj ustawienia prywatności kont."
+  },
+  {
+    "title": "Model językowy lokalny",
+    "tags": [
+      "ai",
+      "sztuczna inteligencja",
+      "model",
+      "offline",
+      "gguf"
+    ],
+    "content": "Lokalny model językowy działa na urządzeniu użytkownika. Nie wymaga API, ale korzysta z RAM, CPU lub GPU. Kwantyzacja zmniejsza rozmiar i wymagania pamięci, czasem kosztem jakości. Mały model może popełniać błędy."
+  },
+  {
+    "title": "Kwantyzacja modeli AI",
+    "tags": [
+      "ai",
+      "kwantyzacja",
+      "q4",
+      "gguf",
+      "ram"
+    ],
+    "content": "Kwantyzacja zapisuje wagi modelu z mniejszą precyzją, na przykład 4-bitową. Zmniejsza rozmiar pliku i zużycie pamięci. Wyniki mogą być nieco mniej dokładne niż w modelu o pełniejszej precyzji."
+  },
+  {
+    "title": "Offline a wyszukiwanie online",
+    "tags": [
+      "offline",
+      "internet",
+      "wyszukiwarka",
+      "ai"
+    ],
+    "content": "Czat offline odpowiada na podstawie modelu i lokalnych danych. Wyszukiwanie online wymaga połączenia z internetem i może dostarczyć nowsze informacje. Wyniki wyszukiwarki trzeba sprawdzić w źródłowych stronach."
+  }
+]
