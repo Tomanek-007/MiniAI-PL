@@ -1,12 +1,40 @@
 import os
 import sys
 import threading
+import urllib.parse
+import urllib.request
+import re
+import html
 import tkinter as tk
 from pathlib import Path
 from tkinter import scrolledtext, messagebox
 
 BASE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 MODEL = BASE / "models" / "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+def web_search(query):
+    """Optional DuckDuckGo HTML search, used only when /szukaj is entered."""
+    url = "https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({"q": query})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 MiniAI-PL/1.0"})
+    with urllib.request.urlopen(req, timeout=12) as response:
+        page = response.read(1500000).decode("utf-8", errors="replace")
+    results = []
+    pattern = r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>'
+    for match in re.finditer(pattern, page, re.S):
+        link = html.unescape(match.group(1))
+        title = html.unescape(re.sub(r"<.*?>", "", match.group(2))).strip()
+        tail = page[match.end():match.end()+1800]
+        sm = re.search(r'class="result__snippet"[^>]*>(.*?)</', tail, re.S)
+        snippet = html.unescape(re.sub(r"<.*?>", "", sm.group(1))).strip() if sm else ""
+        if link.startswith("//"):
+            link = "https:" + link
+        if title and link.startswith("http"):
+            results.append("- " + title + "\n  " + snippet + "\n  " + link)
+        if len(results) >= 5:
+            break
+    if not results:
+        raise RuntimeError("Brak wyników wyszukiwania. Sprawdź internet lub spróbuj ponownie.")
+    return "\n".join(results)
+
 SYSTEM = (
     "Jesteś MiniAI PL, pomocnym asystentem działającym lokalnie. "
     "Odpowiadaj po polsku, jasno i konkretnie. Nie wymyślaj faktów; "
@@ -71,7 +99,7 @@ class App:
         self.send_button = tk.Button(bar, text="Wyślij", command=self.send)
         self.send_button.pack(side="left", padx=(8, 0))
 
-        self.add("MiniAI", "Uruchamiam lokalny model…")
+        self.add("MiniAI", "Uruchamiam lokalny model…\nOffline: zwykły czat. Internet: wpisz /szukaj fraza.")
         threading.Thread(target=self.load_model, daemon=True).start()
 
     def add(self, who, text):
@@ -102,7 +130,17 @@ class App:
 
         def work():
             try:
-                answer = self.chat.ask(prompt)
+                if prompt.lower().startswith("/szukaj "):
+                    query = prompt[8:].strip()
+                    if not query:
+                        raise ValueError("Wpisz frazę po /szukaj.")
+                    results = web_search(query)
+                    answer = self.chat.ask(
+                        "Streść po polsku wyniki wyszukiwania, podaj źródłowe URL-e i zaznacz, że są to krótkie wyniki, nie pełna weryfikacja.\n"
+                        + "Pytanie: " + query + "\nWyniki:\n" + results
+                    )
+                else:
+                    answer = self.chat.ask(prompt)
             except Exception as exc:
                 answer = f"Błąd generowania odpowiedzi: {exc}"
             def finish():
