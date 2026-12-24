@@ -7,8 +7,8 @@ Polish voice-controlled desktop assistant with a full-screen blue holographic HU
 - Full-screen HUD: animated central reactor, rotary left module selector, globe, operator silhouette, telemetry, clock, and system status.
 - Pressing X or the TRAY control hides the window but keeps the process and microphone alive in the Windows notification area. The tray menu can show the HUD, pause/resume listening, open logs, or exit.
 - Windows startup is enabled by default, so JARVIS starts in the background when the user signs in. It cannot listen while Windows is shut down, the process is exited, or the microphone is disabled.
-- Wake phrase: "Jarvis". Vosk listens locally. After wake, JARVIS says "Tak, słucham", then recognizes the command.
-- Polish male voice: Phonon 40M PL, with selectable male voices Paweł, Łukasz, and Michał. The runtime streams speech locally on CPU; Piper Darkman remains an offline fallback.
+- Wake phrase: "Jarvis". Vosk listens locally. After wake, JARVIS says "Tak, proszę pana, słucham", then recognizes the command.
+- Natural Polish male voice: Phonon 40M PL, default voice Michał (low, calm and composed), with Paweł and Łukasz as alternatives. The runtime generates speech locally on CPU; Piper Darkman remains a fallback.
 - Full-screen communication is available through the LOG window. API/voice setup is in SETTINGS.
 
 ## Natural free Polish voice
@@ -21,7 +21,7 @@ First-time setup:
 3. In JARVIS SETTINGS, paste the token. It is stored in Windows Credential Manager.
 4. Choose Paweł, Łukasz or Michał and press TEST VOICE. JARVIS downloads the model and selected voice to the local Hugging Face cache.
 
-The Phonon 40M checkpoint and its voice catalog are under CC BY-NC 4.0 (non-commercial use only). Do not use this model commercially. It is not bundled into the EXE because the checkpoint is gated and requires the user to accept its terms. The older Piper Darkman male voice is included as a local fallback.
+The Phonon 40M checkpoint weights are under CC BY-NC 4.0 (non-commercial use only). The separate Polish voice catalog is Apache-2.0. Do not use the checkpoint weights commercially. It is not bundled into the EXE because the checkpoint is gated and requires the user to accept its terms. The older Piper Darkman male voice is included as a local fallback.
 
 ## AI API and zero-billing operation
 
@@ -31,6 +31,16 @@ Default model: gemini-3.8-flash through the Google Gemini Developer API.
 3. Do not attach a Cloud Billing account or enable billing. JARVIS never configures billing and never switches to a paid provider.
 
 The Gemini Free Tier is not unlimited and is not guaranteed for every Google account/project. Google may restrict eligibility, set per-model quotas, or change Free Tier availability. A quota or eligibility error stops cloud reasoning; JARVIS does not charge a payment method or fall back to a paid model. Google may use free-tier prompts and responses to improve its services, so do not send passwords, account recovery codes, payment details, or confidential material.
+
+## Offline mode
+
+Enable **Tryb offline** in SETTINGS to prevent all message text from being sent to Gemini. In this mode, the local command router can open supported apps, websites, folders and Windows settings, report process/system memory and CPU, search the internet directly, and schedule reminders. Direct web search displays result links/snippets without cloud AI summarisation. Free-form conversation, reasoning, document/image analysis and multi-step planning require the Gemini API; this build does not load a local language model.
+
+The wake word and speech remain local whether the full-screen HUD is visible or JARVIS is minimised to the Windows tray. Autostart begins after the Windows user signs in. JARVIS cannot listen when Windows is shut down, before user sign-in, or after the process is exited. Local reminders are encrypted with Windows DPAPI and run while JARVIS is active; they are not Windows Task Scheduler alarms and will not fire after the process is exited.
+
+## Notifications and reminders
+
+JARVIS can show Windows/tray notifications, speak reminders, list scheduled reminders and cancel them by ID. Reminder text is stored encrypted with Windows DPAPI for the current Windows user. The HUD has an ALERTS button for the notification center.
 
 ## Computer control
 
