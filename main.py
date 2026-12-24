@@ -1068,6 +1068,36 @@ def self_test():
     answer = client.chat("Wyszukaj test jarvis", FakeTools())
     assert answer == "Znalazłem wynik testowy."
     assert not fake_responses
+
+    class FakeScreenTools:
+        def execute(self, name, args):
+            assert name == "capture_screen"
+            return {
+                "result": "Zrzut ekranu zatwierdzony przez użytkownika.",
+                "attachment": {"mime_type": "image/jpeg", "data": "dGVzdA=="},
+            }
+
+    screenshot_responses = [
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"functionCall": {"name": "capture_screen", "args": {"purpose": "test ekranu"}}}
+        ]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"text": "Widzę testowy ekran."}
+        ]}}]},
+    ]
+    sent_bodies = []
+    screen_client = GeminiClient("test-key")
+    def fake_screen_post(body):
+        sent_bodies.append(body)
+        return screenshot_responses.pop(0)
+    screen_client._post = fake_screen_post
+    screen_answer = screen_client.chat("Co jest na ekranie?", FakeScreenTools())
+    assert screen_answer == "Widzę testowy ekran."
+    sent_contents = sent_bodies[1]["contents"]
+    assert sent_contents[-1]["role"] == "user"
+    assert any("inlineData" in part for part in sent_contents[-1]["parts"])
+    assert any("functionResponse" in part for part in sent_contents[-2]["parts"])
+    assert not screenshot_responses
     print("JARVIS_SELF_TEST_OK")
 
 def keyring_test():
