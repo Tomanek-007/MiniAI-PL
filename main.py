@@ -586,7 +586,8 @@ class JarvisApp:
         self.input.grid(row=0, column=0, sticky="ew", padx=(8, 4), pady=8)
         self.input.bind("<Return>", self._enter_send)
         self._button(composer, "PLIK", self.attach_file).grid(row=0, column=1, padx=3, pady=8)
-        self._button(composer, "WYŚLIJ  ➤", self.send_message, primary=True, width=12).grid(row=0, column=2, padx=(3, 8), pady=8)
+        self.send_button = self._button(composer, "WYŚLIJ  ➤", self.send_message, primary=True, width=12)
+        self.send_button.grid(row=0, column=2, padx=(3, 8), pady=8)
         self.composer_window = self.hud_canvas.create_window(0, 0, window=composer, anchor="s")
         self.hud_canvas.bind("<Configure>", self._on_hud_resize)
 
