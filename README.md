@@ -1,68 +1,55 @@
-# MiniAI PL
+# JARVIS — Windows 11 personal computer assistant
 
-Bezpłatny, lokalny asystent AI do Windows — bez abonamentu, limitu wiadomości i klucza API.
+Cloud-powered Polish voice assistant for Windows 11. The local client handles wake-word detection, Polish speech recognition, male Polish speech synthesis, the HUD, and computer automation. The AI brain uses Google Gemini 3.8 Flash through the Gemini Developer API.
 
-## Co się zmieniło w wersji 1.3
+## What it does
 
-- **Lepszy model rozmowy:** Qwen2.5-1.5B-Instruct Q4_K_M zamiast modelu 0.5B. Model zajmuje około 0,99 GB na dysku i potrzebuje więcej RAM, ale lepiej radzi sobie z instrukcjami i naturalną rozmową.
-- **Polski męski głos:** Piper Darkman medium. Głos jest dołączony do programu i działa lokalnie; nie zależy od głosów zainstalowanych w Windows ani od internetu.
-- **Automatyczne wyszukiwanie:** pytania o pogodę, aktualności, ceny, kursy i bieżące informacje uruchamiają wyszukiwanie. Próbuje Bing RSS, DuckDuckGo i DuckDuckGo Lite.
-- **Lepsze komendy:** zwykłe sformułowania, np. „otwórz kalkulator”, „otwórz /google”, „otwórz losową muzykę”, „zamiałcz”, „pokaż pulpit”.
-- **Rozmowa i proste odpowiedzi:** MiniAI zna swoje imię, nie udaje braku polskiego języka i potrafi rozpocząć grę w zgadywanie znanej osoby.
-- Nowy test syntezy męskiego głosu i test startu EXE z modelem są częścią procesu budowania.
+- Always-on local wake word JARVIS (Polish Vosk model). Audio is processed on the PC and is not uploaded to Gemini.
+- Local Polish male voice (Piper Darkman medium). Replies are spoken on the PC; no paid speech API.
+- Gemini 3.8 Flash as the cloud reasoning engine. It uses function calling to plan multi-step computer tasks.
+- Internet search via Bing RSS; results are returned to Gemini for summarization.
+- Windows app launching, Start Menu shortcut discovery, Settings navigation, browser navigation and tab controls.
+- Mouse, keyboard and window focus through a time-limited control session.
+- File reading, creating, moving and sending to Recycle Bin. File reads and every sensitive file operation require confirmation.
+- Screenshot and selected file upload to Gemini only after a separate consent dialog.
+- Installer through Windows Package Manager (winget) only after confirming the exact package ID.
+- Windows autostart, local conversation history and RAM monitoring.
 
-## Jak rozmawiać
+## Configure the free API
 
-- Wpisz pytanie w oknie rozmowy, albo po uruchomieniu powiedz **„Hej Mini”**.
-- Poczekaj na sygnał i wypowiedz pytanie lub polecenie.
-- MiniAI domyślnie odpowiada na głos męskim głosem Piper Darkman.
-- Mikrofon można wstrzymać przyciskiem w lewym panelu.
-- Przykłady: „Hej Mini, jaka jest dziś pogoda w Chojnicach?”, „Otwórz kalkulator”, „Wyszukaj mi informacje o…”, „Zagrajmy w zgadywanie znanej osoby”, „Zamiałcz”.
+1. Open Google AI Studio: https://aistudio.google.com/apikey
+2. Create a Gemini API key on the Free Tier.
+3. Start JARVIS and paste the key into the right-hand panel.
+4. Read and accept the Free Tier data-use notice, then choose Save and test API.
 
-## Głos i prywatność
+The key is stored using Windows Credential Manager via Python keyring. It is never committed to this repository or written into the JARVIS settings JSON. The app does not enable billing and is configured to call gemini-3.8-flash.
 
-- Rozpoznawanie hasła i mowy działa lokalnie przez Vosk. Dźwięk nie jest wysyłany do serwera i nie jest zapisywany jako nagranie.
-- Mikrofon pozostaje aktywny po uruchomieniu aplikacji, aż do wstrzymania go w panelu. Wybudzenie odbywa się hasłem „Hej Mini”.
-- Synteza odpowiedzi działa lokalnie przez Piper i dołączony polski głos Darkman medium. Nie korzysta z głosu online ani API.
-- Gdy MiniAI myśli i mówi, nasłuch jest czasowo wstrzymany, aby nie rozpoznawał własnego głosu.
-- Polski model Vosk może wykorzystywać około 300 MB RAM podczas nasłuchu. Synteza głosu ładuje dodatkowy model ONNX dopiero przy mówieniu.
+Free API is not unlimited. Google applies project-specific request/token limits, and availability can vary. When quotas are reached, JARVIS reports the error and waits for quota reset; it does not switch to a paid provider or silently charge the user.
 
-## Wyszukiwanie internetu
+Google's Free Tier may use submitted prompts and responses to improve its products. Do not send passwords, account recovery codes, payment details, confidential work data or other secrets. The app requires explicit acknowledgement before enabling the Gemini connection. Files and screenshots are never uploaded automatically: each one has its own confirmation dialog.
 
-MiniAI sam uruchamia wyszukiwanie przy pytaniach o aktualną pogodę, kursy, wiadomości, bieżące osoby, ceny i przy zwykłych prośbach „wyszukaj mi”, „poszukaj”, „znajdź”. Nie trzeba wpisywać specjalnej komendy.
+## Privacy and permissions
 
-Aplikacja próbuje Bing RSS, DuckDuckGo HTML i DuckDuckGo Lite. Jeśli serwisy zablokują automatyczny odczyt, otwiera Google z pytaniem i wyraźnie informuje, że nie udało się odczytać wyników. Nie wymyśla wtedy odpowiedzi ani źródeł. Wyszukiwanie wymaga internetu.
+- Wake-word detection and speech recognition run locally on the PC.
+- The transcribed request text is sent to Gemini because the AI brain is cloud-based.
+- A screenshot is sent only after the user presses Share screen or accepts the agent's screenshot prompt.
+- Files and folder listings are sent only after a separate consent dialog. File and screenshot contents are not saved to chat history.
+- The API key is stored in Windows Credential Manager.
+- Mouse and keyboard control is disabled by default. The user must explicitly enable a 15-minute control session. High-impact actions (install, move, overwrite, Recycle Bin) still require separate confirmation.
+- The app does not expose arbitrary shell/PowerShell execution to the model. It uses a fixed set of typed tools instead.
 
-## Sterowanie komputerem
+## RAM target
 
-MiniAI rozpoznaje dozwolone działania: otwieranie Notatnika, Kalkulatora, Painta, Menedżera zadań, Eksploratora, folderów i popularnych stron; regulację głośności; sterowanie multimediami; pokazanie pulpitu i blokowanie komputera. „Otwórz losową muzykę” pokazuje wyniki muzyki w YouTube.
+There is no local large language model. Vosk is used for always-on wake-word detection and speech recognition, Piper is loaded for speech playback, and Gemini runs in the cloud. The app displays its own process RAM use and stops the wake-word listener if it approaches 930 MB, releasing the Vosk model; it restarts listening after memory drops. The 1 GB value is a monitored soft target, not a hard Windows process memory limit. Actual use depends on drivers, Windows, Python package versions, screen size and other loaded modules.
 
-Sterowanie jest celowo ograniczone do jawnej listy. Model nie uruchamia dowolnych skryptów PowerShell/CMD i nie usuwa plików.
+## Build from source
 
-## Zużycie zasobów
+Requirements: Windows x64, Python 3.11, MSVC Build Tools.
 
-- Model AI: Qwen2.5 1.5B Q4_K_M, około 0,99 GB.
-- Inference: CPU-only, 2 wątki, GPU wyłączone, kontekst 1536, batch 32.
-- Rozpoznawanie głosu: Vosk small PL, około 50 MB na dysku i około 300 MB RAM podczas nasłuchu.
-- Męska synteza głosu: Piper Darkman medium, około 63 MB na dysku; ładowany przy pierwszej odpowiedzi głosowej.
-- Ponieważ MiniAI nasłuchuje hasła „Hej Mini” w tle, korzysta z dodatkowej pamięci w porównaniu z wersją bez trybu hands-free.
+Install dependencies with pip from requirements.txt. Then run the JARVIS self-test, voice-test, wake-test, and finally start main.py.
 
-## Darmowość i licencje
+GitHub Actions builds a portable JARVIS folder containing JARVIS.exe, Vosk and Piper data. Extract the complete ZIP and run JARVIS.exe; do not move the EXE out of its folder.
 
-Program nie ma abonamentu, płatnych funkcji, limitu wiadomości, licznika tokenów ani opłat za API. Kod MiniAI jest udostępniony na licencji GPL-3.0-or-later, ponieważ dołączony silnik syntezy Piper ma tę licencję.
+## Supported actions and limits
 
-- Qwen2.5-1.5B-Instruct GGUF: Apache 2.0.
-- llama-cpp-python: MIT.
-- Vosk: Apache 2.0.
-- Piper TTS: GPL-3.0-or-later.
-- Polski głos Piper Darkman medium: repozytorium głosów deklaruje licencję MIT; karta modelu wskazuje CC0 dla zbioru danych treningowych.
-- sounddevice: MIT.
-
-Wyszukiwanie WWW korzysta z publicznych serwisów i podlega ich regulaminom oraz ewentualnym ograniczeniom antybotowym. Koszty internetu, sprzętu i prądu nie są opłatą za MiniAI.
-
-## Instalacja
-
-1. Pobierz MiniAI_PL_WINDOWS.zip z najnowszego wydania GitHub Releases.
-2. Rozpakuj cały folder.
-3. Uruchom MiniAI_PL.exe.
-4. Nie przenoś samego EXE poza folder — potrzebuje bibliotek i modeli z podfolderów.
+JARVIS can interact with visible desktop applications using mouse/keyboard automation and Windows UI Automation. Not every app exposes controls to Windows UI Automation; protected login dialogs, elevated UAC prompts and some games may not be automatable. The assistant does not bypass those protections. For safety, the app has no arbitrary shell-execution tool.
