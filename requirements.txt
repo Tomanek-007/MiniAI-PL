@@ -1,1 +1,6 @@
-llama-cpp-python==0.3.16\npyinstaller==6.11.1\nhuggingface_hub==0.27.1\n
+llama-cpp-python==0.3.16
+pyinstaller==6.11.1
+vosk==0.3.45
+sounddevice==0.5.1
+numpy==1.26.4
+huggingface_hub==0.27.1
