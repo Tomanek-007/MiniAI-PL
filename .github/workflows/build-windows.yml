@@ -59,7 +59,7 @@ jobs:
         run: |
           python -m py_compile main.py jarvis_core.py
           python main.py --self-test
-          python -c "import keyring, psutil, pyautogui, pywinauto, sounddevice, vosk, _sounddevice_data, onnxruntime, win32crypt; from piper_tts import PiperVoice; print('JARVIS runtime imports OK')"
+          python -c "import keyring, psutil, pyautogui, pywinauto, sounddevice, vosk, _sounddevice_data, onnxruntime, win32crypt, pystray, ptts; from piper_tts import PiperVoice; print('JARVIS runtime imports OK; Phonon version', getattr(ptts,'__version__','available'))"
 
       - name: Test Windows Credential Manager
         shell: pwsh
@@ -87,7 +87,7 @@ jobs:
       - name: Build portable Windows EXE
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name JARVIS --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --collect-all piper_tts --collect-all onnxruntime --collect-all keyring --collect-all win32ctypes --collect-all pywinauto --collect-all comtypes --collect-all pyautogui --collect-all pygetwindow --collect-all pyscreeze --collect-all pymsgbox --collect-all mouseinfo --collect-all pyperclip --collect-all send2trash --collect-all psutil --collect-all pypdf --collect-all docx --collect-all PIL --hidden-import win32crypt --hidden-import win32timezone --hidden-import win32com.client --hidden-import pythoncom --hidden-import pywintypes --hidden-import keyring.backends.Windows --add-data "voice;voice" --add-data "voices;voices" main.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name JARVIS --collect-all vosk --collect-all sounddevice --collect-all _sounddevice_data --collect-all cffi --collect-all piper_tts --collect-all onnxruntime --collect-all keyring --collect-all win32ctypes --collect-all pywinauto --collect-all comtypes --collect-all pyautogui --collect-all pygetwindow --collect-all pyscreeze --collect-all pymsgbox --collect-all mouseinfo --collect-all pyperclip --collect-all send2trash --collect-all psutil --collect-all ptts --collect-all pystray --collect-all pypdf --collect-all docx --collect-all PIL --hidden-import win32crypt --hidden-import win32timezone --hidden-import win32com.client --hidden-import pythoncom --hidden-import pywintypes --hidden-import keyring.backends.Windows --hidden-import pystray._win32 --hidden-import ptts --add-data "voice;voice" --add-data "voices;voices" main.py
           Copy-Item LICENSE dist/JARVIS/
           Copy-Item THIRD_PARTY_NOTICES.md dist/JARVIS/
           Copy-Item README.md dist/JARVIS/
@@ -98,14 +98,17 @@ jobs:
           2. Uruchom JARVIS.exe.
           3. Otwórz Google AI Studio: https://aistudio.google.com/apikey
           4. Utwórz klucz Gemini API w darmowym Free Tier.
-          5. Wklej klucz do prawego panelu JARVIS-a.
-          6. Przeczytaj ostrzeżenie o limitach i prywatności, zaznacz zgodę i wybierz ZAPISZ I TESTUJ API.
-          7. Powiedz "Jarvis", zaczekaj na "Tak, słucham" i wypowiedz polecenie.
+          5. Wklej klucz do SETTINGS i zaakceptuj ostrzeżenie Free Tier.
+          6. Otwórz model Phonon: https://huggingface.co/gradium/phonon-40m-pl i zaakceptuj licencję.
+          7. Utwórz bezpłatny token Hugging Face, wklej go w SETTINGS i wybierz TEST VOICE.
+          8. Powiedz "Jarvis", zaczekaj na "Tak, słucham" i wypowiedz polecenie.
 
-          Głos i wykrywanie hasła działają lokalnie. Tekst rozpoznanej wypowiedzi jest wysyłany do Gemini.
-          Nie włączaj rozliczeń/billing w projekcie Google, jeśli chcesz pozostać przy 0 zł.
+          Wake word i mowa są lokalne. Do Gemini wysyłany jest rozpoznany tekst.
+          Phonon TTS działa lokalnie i nie wysyła audio. Model Phonon PL jest CC BY-NC 4.0 (tylko niekomercyjnie).
+          Nie włączaj billing w Google, jeśli chcesz pozostać przy 0 zł.
           Pliki, foldery i zrzuty ekranu są wysyłane dopiero po osobnej zgodzie.
-          Mysz i klawiatura wymagają osobnej 15-minutowej sesji.
+          Mysz i klawiatura: zgoda pozostaje aktywna do ręcznego wyłączenia.
+          X lub TRAY ukrywa okno, ale JARVIS dalej nasłuchuje. EXIT kończy działanie.
           Nigdy nie przenoś samego JARVIS.exe poza ten folder.
           '@ | Set-Content -Encoding UTF8 dist/JARVIS/URUCHOM.txt
 
@@ -160,7 +163,7 @@ jobs:
             - Local Vosk speech recognition
             - Windows mouse, keyboard, apps, browser and file tools
             - Consent prompts for files, screenshots and destructive actions
-            - 15-minute explicit mouse/keyboard control session
+            - Persistent mouse/keyboard/UI Automation permission until revoked
             - RAM monitoring with a 1 GB soft target
 
             Free-tier quotas and data-use terms apply. Do not enable billing if you require zero-cost usage.
