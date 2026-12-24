@@ -694,7 +694,7 @@ class Chat:
         from llama_cpp import Llama
         self.llm = Llama(
             model_path=str(MODEL),
-            n_ctx=1024,
+            n_ctx=1536,
             n_threads=2,
             n_threads_batch=2,
             n_batch=32,
@@ -749,14 +749,30 @@ class Chat:
             ]
             response = self.llm.create_chat_completion(
                 messages=messages,
-                max_tokens=220,
-                temperature=0.45,
+                max_tokens=260,
+                temperature=0.62,
                 top_p=0.9,
                 repeat_penalty=1.08,
             )
             answer = (response["choices"][0]["message"].get("content") or "").strip()
             if not answer:
                 answer = "Nie udało mi się wygenerować odpowiedzi."
+            # Małe modele czasem nie trzymają języka. Dajemy jedną krótką próbę korekty.
+            if re.match(r"(?i)^(hi there|hello|i am |i'm |sorry,? i|i cannot|as an ai)", answer):
+                correction = messages + [
+                    {"role": "assistant", "content": answer},
+                    {"role": "user", "content": "Napisz tę odpowiedź ponownie naturalnie po polsku. Nie dodawaj angielskiego."},
+                ]
+                retry = self.llm.create_chat_completion(
+                    messages=correction,
+                    max_tokens=220,
+                    temperature=0.35,
+                    top_p=0.85,
+                    repeat_penalty=1.1,
+                )
+                revised = (retry["choices"][0]["message"].get("content") or "").strip()
+                if revised:
+                    answer = revised
             self.history = (
                 self.history
                 + [{"role": "user", "content": prompt}, {"role": "assistant", "content": answer}]
