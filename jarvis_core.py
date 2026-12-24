@@ -422,6 +422,8 @@ class JarvisTools:
         import os
         import subprocess
         key = re.sub(r"\s+", " ", name.casefold()).strip()
+        if any(term in key for term in ("terminal", "powershell", "wiersz polecen", "command prompt", "cmd")):
+            raise PermissionError("JARVIS nie uruchamia terminali ani powłok systemowych.")
         direct = {
             "notatnik": ["notepad.exe"],
             "kalkulator": ["calc.exe"],
@@ -429,8 +431,6 @@ class JarvisTools:
             "menedzer zadan": ["taskmgr.exe"],
             "eksplorator plikow": ["explorer.exe"],
             "eksplorator": ["explorer.exe"],
-            "wiersz polecen": ["wt.exe"],
-            "terminal": ["wt.exe"],
             "ustawienia": ["ms-settings:"],
         }
         if key in direct:
@@ -641,9 +641,19 @@ class JarvisTools:
             text = str(args.get("text", ""))
             if len(text) > 2000:
                 raise ValueError("Pojedynczy tekst do wpisania może mieć maksymalnie 2000 znaków.")
-            target = str(args.get("target_hint", "")).casefold()
-            if any(k in target for k in ("haslo", "hasło", "password", "platn", "płatn", "karta")):
-                return {"result": "Nie wpisuję haseł ani danych płatniczych. Wprowadź je samodzielnie."}
+            target = str(args.get("target_hint", "")).casefold().strip()
+            if not target:
+                raise ValueError("Opisz najpierw, do jakiego zwykłego pola mam wpisać tekst.")
+            if any(k in target for k in ("haslo", "hasło", "password", "platn", "płatn", "karta", "terminal", "powershell", "cmd", "wiersz polecen", "run dialog")):
+                return {"result": "Nie wpisuję haseł, danych płatniczych ani poleceń powłoki systemowej."}
+            try:
+                import pygetwindow
+                active = pygetwindow.getActiveWindow()
+                active_title = (active.title if active else "").casefold()
+                if any(k in active_title for k in ("powershell", "command prompt", "cmd.exe", "windows terminal", "terminal", "wiersz polecen", "uruchom")):
+                    return {"result": "Nie wpisuję tekstu do terminala, powłoki ani okna Uruchamianie Windows."}
+            except Exception:
+                pass
             import pyperclip
             previous_clipboard = ""
             try:
@@ -665,6 +675,8 @@ class JarvisTools:
             allowed = {"ctrl", "shift", "alt", "win", "enter", "tab", "esc", "backspace", "delete", "home", "end", "pageup", "pagedown", "up", "down", "left", "right", "space"}
             allowed.update({f"f{i}" for i in range(1, 13)})
             allowed.update(list("abcdefghijklmnopqrstuvwxyz0123456789"))
+            if ("win" in keys and ("r" in keys or "x" in keys)):
+                raise PermissionError("Skróty otwierające powłoki i menu administracyjne są zablokowane.")
             if not keys or len(keys) > 5 or any(key not in allowed for key in keys):
                 raise ValueError("Niedozwolony lub nieprawidłowy skrót klawiszowy.")
             if keys == ["delete"] or ("alt" in keys and "f4" in keys):
