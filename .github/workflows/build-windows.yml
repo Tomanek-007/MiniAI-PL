@@ -62,11 +62,12 @@ jobs:
           python -c "import urllib.request, zipfile, io; u='https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip'; b=urllib.request.urlopen(u, timeout=120).read(); zipfile.ZipFile(io.BytesIO(b)).extractall('voice')"
           if (!(Test-Path voice/vosk-model-small-pl-0.22)) { throw "Nie znaleziono modelu Vosk po rozpakowaniu." }
 
-      - name: Sprawdź składnię i bazę
+      - name: Sprawdź składnię, wyszukiwarkę i bazę
         shell: pwsh
         run: |
           python -m py_compile main.py
-          python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 45; print('Baza wiedzy:', len(d), 'wpisów')"
+          python main.py --self-test
+          python -c "import json; d=json.load(open('data/knowledge.json', encoding='utf-8')); assert len(d) >= 45; print('Knowledge entries:', len(d))"
 
       - name: Sprawdź dostępność bibliotek głosowych
         shell: pwsh
@@ -84,12 +85,14 @@ jobs:
           @'
           MiniAI PL — instrukcja
           - Rozpakuj cały folder i uruchom MiniAI_PL.exe.
-          - Czat tekstowy działa offline.
-          - Przycisk Mów uruchamia rozpoznawanie polskiej mowy offline.
-          - Odpowiedzi głosowe używają syntezatora mowy Windows.
-          - /szukaj fraza wymaga internetu.
-          - Kliknij Komendy, aby zobaczyć sterowanie komputerem.
-          Nie przenoś samego EXE poza folder.
+          - Czat AI działa lokalnie i offline.
+          - Po uruchomieniu mikrofon nasłuchuje lokalnie hasła "Hej Mini".
+          - Po sygnale dźwiękowym wypowiedz polecenie; nie musisz klikać przycisku mikrofonu.
+          - Mikrofon możesz wstrzymać przyciskiem w lewym panelu.
+          - Odpowiedzi są czytane przez syntezator mowy Windows; polski głos zależy od głosów Windows.
+          - Pytania o aktualne informacje i prośby o wyszukanie uruchamiają wyszukiwanie WWW.
+          - Sterowanie komputerem jest ograniczone do jawnie dozwolonych działań.
+          - Nie przenoś samego EXE poza folder.
           '@ | Set-Content -Encoding UTF8 dist/MiniAI_PL/URUCHOM.txt
           if (!(Test-Path dist/MiniAI_PL/MiniAI_PL.exe)) { throw "Nie znaleziono EXE po kompilacji." }
           if (!(Test-Path dist/MiniAI_PL/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf)) { throw "Brak modelu AI." }
