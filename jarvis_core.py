@@ -267,7 +267,15 @@ class JarvisTools:
 
     def _require_control(self) -> None:
         if not self.control_active():
-            raise PermissionError("Sesja sterowania myszą/klawiaturą jest wyłączona. Włącz ją przyciskiem „Zezwól na sterowanie 15 min” w panelu JARVIS-a.")
+            approved = self._confirm(
+                "Zezwolić JARVIS-owi na sterowanie?",
+                "JARVIS chce teraz użyć myszy/klawiatury lub sterować aktywnym oknem. "
+                "Po zgodzie otworzy się 15-minutowa sesja sterowania, którą możesz przerwać w panelu. Czy zezwalasz?"
+            )
+            if approved:
+                self.grant_control(15)
+            else:
+                raise PermissionError("Użytkownik nie zezwolił na sesję sterowania myszą i klawiaturą.")
 
     def _confirm(self, title: str, detail: str) -> bool:
         return bool(self.app.ask_permission(title, detail))
@@ -534,7 +542,19 @@ class JarvisTools:
             target = str(args.get("target_hint", "")).casefold()
             if any(k in target for k in ("haslo", "hasło", "password", "platn", "płatn", "karta")):
                 return {"result": "Nie wpisuję haseł ani danych płatniczych. Wprowadź je samodzielnie."}
-            pyautogui.write(text, interval=0.005)
+            import pyperclip
+            previous_clipboard = ""
+            try:
+                previous_clipboard = pyperclip.paste()
+            except Exception:
+                pass
+            pyperclip.copy(text)
+            pyautogui.hotkey("ctrl", "v")
+            time.sleep(0.25)
+            try:
+                pyperclip.copy(previous_clipboard)
+            except Exception:
+                pass
             return {"result": "Wpisano tekst."}
         if name == "press_keys":
             self._require_control()
